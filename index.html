@@ -141,10 +141,10 @@
       color: #1f2933;
     }
 
-    /* Project type badge (Step 5) */
+    /* Project type and setup difficulty badges */
     .project-type {
       display: inline-block;
-      margin: 14px 0 0;
+      margin: 14px 8px 0 0;
       padding: 6px 12px;
       font-size: 0.9rem;
       background: #eaf1ff;
@@ -156,9 +156,98 @@
       font-weight: 700;
     }
 
-    .project-type.unknown {
+    .project-type.unknown,
+    .project-type.difficulty-unknown {
       background: #f0f2f5;
       color: #52606d;
+    }
+
+    .project-type.difficulty-easy {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    .project-type.difficulty-medium {
+      background: #fff4e5;
+      color: #9a5b00;
+    }
+
+    .project-type.difficulty-hard {
+      background: #fdecea;
+      color: #b42318;
+    }
+
+    /* How to run it (Version 2) */
+    .run-note {
+      margin: 0 0 12px;
+      color: #52606d;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .run-steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .run-step {
+      padding: 10px 12px;
+      border: 1px solid #e4e7eb;
+      border-radius: 8px;
+    }
+
+    .run-command-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .run-command {
+      flex: 1;
+      margin: 0;
+      padding: 8px 10px;
+      background: #1f2933;
+      color: #f8f9fa;
+      border-radius: 6px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .run-command code {
+      padding: 0;
+      background: transparent;
+      font-size: inherit;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #1d4ed8;
+      background: #eaf1ff;
+      border: 1px solid #c7d9ff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: #dbe7ff;
+    }
+
+    .run-explain {
+      margin: 8px 0 0;
+      color: #3e4c59;
+      font-size: 0.9rem;
+      line-height: 1.45;
     }
 
     /* Sections under the repo card (files, README) */
@@ -262,6 +351,22 @@
       color: #52606d;
       font-size: 0.9rem;
       line-height: 1.45;
+    }
+
+    .info-desc code {
+      padding: 1px 5px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.85em;
+      background: #f0f2f5;
+      border-radius: 4px;
+    }
+
+    .key-name {
+      padding: 1px 6px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.85rem;
+      background: #f0f2f5;
+      border-radius: 4px;
     }
 
     .loading-note {
@@ -764,7 +869,7 @@
           body.innerHTML = '<p class="message error">' + escapeHtml(outcome.message) + "</p>";
           summaryBody.innerHTML = '<p class="no-readme">Couldn\'t load the README, so no summary is available.</p>';
         }
-        return;
+        return null;
       }
 
       const markdown = await outcome.response.text();
@@ -780,6 +885,9 @@
         // If the helper libraries didn't load, still show the raw text.
         body.innerHTML = '<pre><code>' + escapeHtml(markdown) + "</code></pre>";
       }
+
+      // The run guide and other Version 2 features also read the README text.
+      return markdown;
     }
 
     /* ---------- Step 4 & 5: top-level file list + project type ---------- */
@@ -1095,6 +1203,914 @@
       body.innerHTML = '<ul class="info-list">' + rows + "</ul>";
     }
 
+    /* ================================================================
+       Version 2: "How do I run it?" (features 8–13)
+       ================================================================ */
+
+    /* ---------- Step A: find setup steps in the README ---------- */
+
+    // First words that usually mean "this line is a command you type in a terminal".
+    const COMMAND_STARTERS = new Set([
+      "npm", "npx", "yarn", "pnpm", "bun", "node", "deno",
+      "pip", "pip3", "pipx", "python", "python3", "py", "conda", "mamba", "poetry",
+      "uv", "pipenv", "virtualenv", "pytest", "tox", "nox", "django-admin", "flask",
+      "uvicorn", "gunicorn", "streamlit", "jupyter",
+      "git", "gh", "curl", "wget", "cd", "ls", "dir", "mkdir", "cp", "mv", "rm",
+      "chmod", "export", "set", "source", "echo", "touch", "cat", "type",
+      "make", "cmake", "ninja", "meson", "gcc", "g++", "clang", "clang++",
+      "cargo", "rustup", "rustc", "go", "dotnet", "docker", "docker-compose",
+      "podman", "kubectl", "helm",
+      "bundle", "gem", "rake", "ruby", "composer", "php", "mvn", "mvnw",
+      "gradle", "gradlew", "flutter", "dart",
+      "brew", "apt", "apt-get", "yum", "dnf", "pacman", "choco", "winget",
+      "scoop", "snap", "nvm", "pyenv", "rbenv", "volta", "fnm",
+      "jest", "vitest", "mocha", "cypress", "playwright",
+      "sh", "bash", "zsh", "powershell", "cmd", "Rscript", "julia", "swift",
+      "xcodebuild", "zig"
+    ]);
+
+    // Could this line be a command a user types?
+    function looksLikeCommand(line) {
+      let check = line.trim();
+      if (check === "") {
+        return false;
+      }
+
+      // Ignore leading settings like "DEBUG=1 " and "sudo " when checking.
+      while (/^[A-Za-z_][A-Za-z0-9_]*=\S+\s+/.test(check)) {
+        check = check.replace(/^[A-Za-z_][A-Za-z0-9_]*=\S+\s+/, "");
+      }
+      check = check.replace(/^sudo\s+/i, "");
+
+      // Lines that look like programming code, not shell commands.
+      if (/^(import|from|def|class|function|return|const|let|var|if|for|while|switch|case|package|using|namespace|SELECT|INSERT|#include)\b/.test(check)) {
+        return false;
+      }
+      if (/[{}]|=>/.test(check)) {
+        return false;
+      }
+
+      const first = check.split(/\s+/)[0];
+      const lower = first.toLowerCase();
+
+      if (COMMAND_STARTERS.has(lower)) {
+        return true;
+      }
+      if (/^\.{1,2}[\\/]/.test(first)) {
+        return true; // ./setup.sh or ..\script.ps1
+      }
+      if (/^[A-Za-z]:\\/.test(first)) {
+        return true; // C:\path\to\tool.exe
+      }
+      return false;
+    }
+
+    // Pull only the command-looking lines out of one fenced code block.
+    function commandsFromBlock(content) {
+      const rawLines = String(content).split(/\r?\n/);
+
+      // Join lines that continue with a trailing \ or ^.
+      const logicalLines = [];
+      let current = "";
+      rawLines.forEach(function (rawLine) {
+        let line = rawLine.replace(/\s+$/, "");
+        if (current === "") {
+          line = line.replace(/^\s+/, "");
+        }
+        if (/[\\^]$/.test(line)) {
+          current += line.slice(0, -1) + " ";
+          return;
+        }
+        current += line;
+        if (current.trim() !== "") {
+          logicalLines.push(current.trim());
+        }
+        current = "";
+      });
+      if (current.trim() !== "") {
+        logicalLines.push(current.trim());
+      }
+
+      const commands = [];
+      logicalLines.forEach(function (line) {
+        let cmd = line.trim();
+        if (cmd === "" || /^(#|\/\/)/.test(cmd)) {
+          return; // comments are not commands
+        }
+        // Remove common prompt markers: "$ ", "> ", "PS C:\...> ", "C:\...> "
+        cmd = cmd.replace(/^\$\s+/, "").replace(/^>\s+/, "");
+        cmd = cmd.replace(/^(PS\s+[^>]*>|[A-Za-z]:\\[^>]*>)\s*/i, "");
+        if (looksLikeCommand(cmd)) {
+          commands.push(cmd);
+        }
+      });
+
+      return commands;
+    }
+
+    // Sort a markdown heading into: "run" (related to running/setup), "skip", or "none".
+    function classifyHeading(text) {
+      const t = text.toLowerCase();
+      const strong = /(install|setup|set up|getting started|quick ?start)/.test(t);
+      if (strong) {
+        return "run";
+      }
+      if (/\b(tests?|testing|pytest|jest|specs?)\b/.test(t)) {
+        return "skip";
+      }
+      if (/(license|licence|benchmark|output|results?|changelog|faq|api reference|citation|cite|acknowledg|sponsor|screenshot|gallery|performance|speed|comparison|compare)/.test(t)) {
+        return "skip";
+      }
+      if (/(usage|running|run|build|develop|launch|start|try it|local)/.test(t)) {
+        return "run";
+      }
+      return "none";
+    }
+
+    // Find headings and fenced code blocks in the README markdown.
+    function parseReadmeStructure(markdown) {
+      const lines = String(markdown).split(/\r?\n/);
+      const headings = [];
+      const blocks = [];
+      let fenceChar = null;
+      let fenceLen = 0;
+      let blockInfo = "";
+      let blockStart = 0;
+      let buffer = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+
+        if (fenceChar === null) {
+          const fence = trimmed.match(/^(`{3,}|~{3,})(.*)$/);
+          if (fence) {
+            fenceChar = fence[1][0];
+            fenceLen = fence[1].length;
+            blockInfo = fence[2].trim().toLowerCase();
+            blockStart = i;
+            buffer = [];
+            continue;
+          }
+          const heading = trimmed.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+          if (heading) {
+            headings.push({
+              line: i,
+              level: heading[1].length,
+              text: stripInlineMarkdown(heading[2])
+            });
+          }
+        } else {
+          const close = trimmed.match(/^(`{3,}|~{3,})\s*$/);
+          if (close && close[1][0] === fenceChar && close[1].length >= fenceLen) {
+            blocks.push({
+              startLine: blockStart,
+              info: blockInfo,
+              content: buffer.join("\n")
+            });
+            fenceChar = null;
+            continue;
+          }
+          buffer.push(lines[i]);
+        }
+      }
+
+      return { headings: headings, blocks: blocks };
+    }
+
+    function headingContextFor(headings, lineNumber) {
+      const before = headings.filter(function (h) { return h.line < lineNumber; });
+      if (before.length === 0) {
+        return { nearest: null, ancestors: [] };
+      }
+
+      const nearest = before[before.length - 1];
+      const ancestors = [];
+      let level = nearest.level;
+
+      for (let i = before.length - 2; i >= 0; i--) {
+        if (before[i].level < level) {
+          ancestors.push(before[i]);
+          level = before[i].level;
+          if (level === 1) {
+            break;
+          }
+        }
+      }
+
+      return { nearest: nearest, ancestors: ancestors };
+    }
+
+    // Feature 8: find the setup/run commands in a README.
+    function extractCommands(markdown) {
+      if (markdown === null || markdown === undefined) {
+        return [];
+      }
+
+      const structure = parseReadmeStructure(markdown);
+      const candidates = [];
+
+      structure.blocks.forEach(function (block) {
+        const commands = commandsFromBlock(block.content);
+        if (commands.length === 0) {
+          return;
+        }
+
+        const context = headingContextFor(structure.headings, block.startLine);
+        const nearestClass = context.nearest ? classifyHeading(context.nearest.text) : "none";
+
+        if (nearestClass === "skip") {
+          return;
+        }
+
+        const ancestorRun = context.ancestors.some(function (h) {
+          return classifyHeading(h.text) === "run";
+        });
+        const matched = nearestClass === "run" || ancestorRun;
+
+        // Under a run/setup heading, any commands count.
+        // Without one, only blocks that clearly look like command lists (2+ commands).
+        if (!matched && commands.length < 2) {
+          return;
+        }
+
+        let score = 0;
+        if (nearestClass === "run") {
+          score += 2;
+        } else if (ancestorRun) {
+          score += 1;
+        }
+        score += Math.min(commands.length, 3) / 10;
+        if (context.nearest === null) {
+          score += 0.5;
+        }
+
+        candidates.push({ block: block, commands: commands, score: score });
+      });
+
+      // Keep the best 2 blocks, put them back into README order.
+      candidates.sort(function (a, b) { return b.score - a.score; });
+      const chosen = candidates.slice(0, 2).sort(function (a, b) {
+        return a.block.startLine - b.block.startLine;
+      });
+
+      const seen = new Set();
+      const result = [];
+      chosen.forEach(function (entry) {
+        entry.commands.forEach(function (cmd) {
+          if (!seen.has(cmd) && result.length < 10) {
+            seen.add(cmd);
+            result.push(cmd);
+          }
+        });
+      });
+
+      return result;
+    }
+
+    /* ---------- Step B: explain each command in plain words ---------- */
+
+    // Strip prompts, "sudo", and leading NAME=value settings before explaining a command.
+    function cleanCommandForLookup(command) {
+      let cmd = command.trim().replace(/^\$\s+/, "");
+      cmd = cmd.replace(/^sudo\s+/i, "");
+      while (/^[A-Za-z_][A-Za-z0-9_]*=\S+\s+/.test(cmd)) {
+        cmd = cmd.replace(/^[A-Za-z_][A-Za-z0-9_]*=\S+\s+/, "");
+      }
+      return cmd;
+    }
+
+    function explainCommand(command) {
+      const cmd = cleanCommandForLookup(command);
+
+      const cdMatch = cmd.match(/^cd\s+(.+)$/i);
+      if (cdMatch) {
+        const folder = cdMatch[1].trim().replace(/^["']|["']$/g, "");
+        if (folder === "..") {
+          return "Moves up one folder (to the parent folder).";
+        }
+        return 'Moves into the "' + folder + '" folder.';
+      }
+
+      // Removing or installing things
+      if (/^git\s+clone\b/i.test(cmd)) {
+        return "Downloads the project's code from GitHub onto your computer.";
+      }
+      if (/^(npm|pnpm|yarn|bun)\s+(install|i|ci|add)\b/i.test(cmd)) {
+        return "Downloads the JavaScript libraries this project needs.";
+      }
+      if (/^npx\b/i.test(cmd)) {
+        return "Runs a small tool without installing it permanently on your computer.";
+      }
+      if (/^(python3?|py)\s+-m\s+pip\s+install\s+-e\b/i.test(cmd) ||
+          /^pip3?\s+install\s+-e\b/i.test(cmd)) {
+        return "Installs this project itself in 'editable' mode so you can run it and make changes.";
+      }
+      if (/^(python3?|py)\s+-m\s+pip\s+install\s+-r\b/i.test(cmd) ||
+          /^pip3?\s+install\s+-r\b/i.test(cmd)) {
+        return "Installs the Python packages listed in the requirements file.";
+      }
+      if (/^(python3?|py)\s+-m\s+pip\s+install\b/i.test(cmd) ||
+          /^pip3?\s+install\b/i.test(cmd)) {
+        return "Installs Python packages that this project needs.";
+      }
+      if (/^(python3?|py)\s+-m\s+venv\b/i.test(cmd) || /^virtualenv\b/i.test(cmd)) {
+        return "Creates a separate Python environment (a clean place for this project's packages).";
+      }
+      if (/^(source|\.)\s+.*\bactivate\b/i.test(cmd)) {
+        return "Turns on the project's Python environment in this terminal.";
+      }
+      if (/^poetry\s+install\b/i.test(cmd)) {
+        return "Installs the Python packages this project depends on.";
+      }
+      if (/^uv\s+(sync|venv)\b/i.test(cmd) || /^uv\s+pip\s+install\b/i.test(cmd)) {
+        return "Sets up the Python environment and installs the packages it needs, using the uv tool.";
+      }
+      if (/^pipenv\s+install\b/i.test(cmd)) {
+        return "Installs the Python packages listed in the Pipfile.";
+      }
+      if (/^(conda|mamba)\s+(create|env create|install)\b/i.test(cmd)) {
+        return "Creates or updates a separate Python environment and its packages.";
+      }
+      if (/^(conda|mamba)\s+activate\b/i.test(cmd)) {
+        return "Turns on the project's conda environment.";
+      }
+      if (/^bundle\s+install\b/i.test(cmd)) {
+        return "Installs the Ruby gems (libraries) this project needs.";
+      }
+      if (/^gem\s+install\b/i.test(cmd)) {
+        return "Installs a Ruby gem (library).";
+      }
+      if (/^composer\s+install\b/i.test(cmd)) {
+        return "Installs the PHP libraries this project needs.";
+      }
+      if (/^(brew|apt|apt-get|yum|dnf|pacman|choco|winget|scoop|snap)\s+install\b/i.test(cmd)) {
+        return "Installs the named program on your computer (you may be asked for permission).";
+      }
+
+      // Starting / building / testing
+      if (/^(npm|pnpm|yarn|bun)\s+(run\s+)?(dev|develop|serve)\b/i.test(cmd)) {
+        return "Starts the project in development mode so you can try it.";
+      }
+      if (/^(npm|pnpm|yarn|bun)\s+(run\s+)?start\b/i.test(cmd)) {
+        return "Starts the project.";
+      }
+      if (/^(npm|pnpm|yarn|bun)\s+(run\s+)?build\b/i.test(cmd)) {
+        return "Builds the project into files that are ready to run or publish.";
+      }
+      if (/^(npm|pnpm|yarn|bun)\s+(run\s+)?test\b/i.test(cmd)) {
+        return "Runs the project's automated tests to check everything works.";
+      }
+      if (/^(python3?|py)\s+-m\s+pytest\b/i.test(cmd) || /^pytest\b/i.test(cmd) || /^tox\b/i.test(cmd)) {
+        return "Runs the project's automated tests.";
+      }
+      if (/^(python3?|py)\s+-m\s+http\.server\b/i.test(cmd)) {
+        return "Starts a small local web server so you can preview the files in a browser.";
+      }
+      if (/^streamlit\s+run\b/i.test(cmd)) {
+        return "Starts the Streamlit web app.";
+      }
+      if (/^flask\s+run\b/i.test(cmd)) {
+        return "Starts the Flask (Python) web app.";
+      }
+      if (/^(uvicorn|gunicorn)\b/i.test(cmd)) {
+        return "Starts a Python web server.";
+      }
+      if (/^jupyter\b/i.test(cmd)) {
+        return "Starts Jupyter notebooks.";
+      }
+      if (/^django-admin\b/i.test(cmd)) {
+        return "Runs a Django (Python web framework) management command.";
+      }
+      if (/^(python3?|py)\b/i.test(cmd)) {
+        return "Runs a Python file or code snippet with Python.";
+      }
+      if (/^(node|deno|bun)\b/i.test(cmd)) {
+        return "Runs a JavaScript/TypeScript file with " + cmd.split(/\s+/)[0] + ".";
+      }
+      if (/^go\s+test\b/i.test(cmd)) {
+        return "Runs the project's automated tests.";
+      }
+      if (/^go\s+(mod|get)\b/i.test(cmd)) {
+        return "Downloads the Go packages this project needs.";
+      }
+      if (/^go\s+build\b/i.test(cmd)) {
+        return "Builds the Go program.";
+      }
+      if (/^go\s+(run|install)\b/i.test(cmd)) {
+        return "Builds and runs the Go program.";
+      }
+      if (/^cargo\s+test\b/i.test(cmd)) {
+        return "Runs the project's automated tests.";
+      }
+      if (/^cargo\s+(run|install)\b/i.test(cmd)) {
+        return "Builds and runs the Rust program.";
+      }
+      if (/^cargo\s+build\b/i.test(cmd)) {
+        return "Builds the Rust program.";
+      }
+      if (/^make\b/i.test(cmd)) {
+        return "Runs a shortcut command defined in the project's Makefile (often builds or tests the project).";
+      }
+      if (/^cmake\b/i.test(cmd)) {
+        return "Prepares the C/C++ project for building.";
+      }
+      if (/^docker(-compose)?\s+compose\s+up\b/i.test(cmd) || /^docker-compose\s+up\b/i.test(cmd)) {
+        return "Starts the project and its services (like a database) using Docker.";
+      }
+      if (/^docker(-compose)?\s+compose\s+down\b/i.test(cmd) || /^docker-compose\s+down\b/i.test(cmd)) {
+        return "Stops the Docker services.";
+      }
+      if (/^docker\s+build\b/i.test(cmd)) {
+        return "Builds a Docker image (a packaged copy) of the project.";
+      }
+      if (/^docker\s+run\b/i.test(cmd)) {
+        return "Starts the project inside a Docker container.";
+      }
+      if (/^docker\b/i.test(cmd)) {
+        return "Runs a Docker command (Docker runs apps in ready-made containers).";
+      }
+      if (/^(mvn|mvnw|gradle|gradlew)\b/i.test(cmd) || /^\.\/(mvnw|gradlew)\b/i.test(cmd)) {
+        return "Builds or runs the Java/Kotlin project.";
+      }
+      if (/^dotnet\b/i.test(cmd)) {
+        return "Runs a .NET command to build, test, or run the project.";
+      }
+      if (/^(flutter|dart)\b/i.test(cmd)) {
+        return "Runs or builds the Flutter/Dart app.";
+      }
+      if (/^php\s+artisan\b/i.test(cmd)) {
+        return "Runs a Laravel (PHP) command.";
+      }
+      if (/^php\b/i.test(cmd)) {
+        return "Runs a PHP script.";
+      }
+      if (/^(ruby|rake)\b/i.test(cmd)) {
+        return "Runs a Ruby script or task.";
+      }
+
+      // Odds and ends
+      if (/^(curl|wget)\b/i.test(cmd)) {
+        if (/\|\s*(sh|bash)\b/i.test(cmd)) {
+          return "Downloads and immediately runs an install script — only do this if you trust the source.";
+        }
+        return "Downloads something from the internet.";
+      }
+      if (/^(export|set)\s+[A-Za-z_][A-Za-z0-9_]*=/i.test(cmd)) {
+        return "Sets a setting for this terminal session (it lasts until you close the terminal).";
+      }
+      if (/^chmod\b/i.test(cmd)) {
+        return "Changes file permissions (often to make a script runnable).";
+      }
+      if (/^(sh|bash|zsh|powershell|cmd)\b/i.test(cmd) || /^\.{1,2}[\\/]/.test(cmd)) {
+        return "Runs a script or program file from the project.";
+      }
+      if (/^git\b/i.test(cmd)) {
+        return "Runs a Git version-control command.";
+      }
+      if (/^(ls|dir)\b/i.test(cmd)) {
+        return "Lists the files in the current folder.";
+      }
+      if (/^mkdir\b/i.test(cmd)) {
+        return "Creates a new folder.";
+      }
+      if (/^(cat|type)\b/i.test(cmd)) {
+        return "Prints the contents of a file in the terminal.";
+      }
+      if (/^(echo|touch|cp|mv|rm)\b/i.test(cmd)) {
+        return "Changes or inspects files in the project folder.";
+      }
+
+      return "Runs this command as written. If you're not sure what it does, check the README before pressing Enter.";
+    }
+
+    /* ---------- Copy-to-clipboard buttons ---------- */
+
+    function fallbackCopyText(text) {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (error) {
+        ok = false;
+      }
+      document.body.removeChild(area);
+      return ok;
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(
+          function () { return true; },
+          function () { return fallbackCopyText(text); }
+        );
+      }
+      return Promise.resolve(fallbackCopyText(text));
+    }
+
+    function attachCopyButtons(container) {
+      container.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const text = btn.getAttribute("data-command") || "";
+          copyTextToClipboard(text).then(function (ok) {
+            btn.textContent = ok ? "Copied!" : "Press Ctrl+C";
+            setTimeout(function () {
+              btn.textContent = "Copy";
+            }, 1600);
+          });
+        });
+      });
+    }
+
+    // Features 8, 9, 10: show the setup steps with copy buttons and explanations.
+    function renderRunInstructions(commands, readmeLoaded, body) {
+      if (!readmeLoaded) {
+        body.innerHTML = '<p class="no-readme">Couldn\'t load the README, so no setup steps are available.</p>';
+        return;
+      }
+
+      if (commands.length === 0) {
+        body.innerHTML = '<p class="no-readme">This README doesn\'t include clear setup commands. Check the README below or the project\'s website for instructions.</p>';
+        return;
+      }
+
+      const steps = commands.map(function (cmd) {
+        return (
+          '<li class="run-step">' +
+            '<div class="run-command-row">' +
+              '<pre class="run-command"><code>' + escapeHtml(cmd) + "</code></pre>" +
+              '<button type="button" class="copy-btn" data-command="' + escapeHtml(cmd) + '">Copy</button>' +
+            "</div>" +
+            '<p class="run-explain">' + escapeHtml(explainCommand(cmd)) + "</p>" +
+          "</li>"
+        );
+      }).join("");
+
+      body.innerHTML =
+        '<p class="run-note">These steps were found in the README — double-check they\'re still up to date. Open a terminal (Command Prompt, PowerShell, or Terminal) inside the project folder and run them one at a time.</p>' +
+        '<ol class="run-steps">' + steps + "</ol>";
+
+      attachCopyButtons(body);
+    }
+
+    /* ---------- Step C: requirements checklist (feature 11) ---------- */
+
+    function hasTopLevelFile(items, names) {
+      const wanted = Array.isArray(names) ? names : [names];
+      return (items || []).some(function (item) {
+        return item.type !== "dir" && wanted.indexOf(item.name.toLowerCase()) !== -1;
+      });
+    }
+
+    function buildRequirements(items, commands) {
+      const list = [];
+      const commandText = (commands || []).join("\n").toLowerCase();
+      const type = items ? detectProjectType(items) : null;
+
+      // A terminal is always needed.
+      list.push({
+        id: "terminal",
+        name: "A terminal",
+        why: "This is the app where you type the setup commands (on Windows: Command Prompt or PowerShell; on Mac: Terminal).",
+        check: null,
+        link: null
+      });
+
+      if (!items) {
+        // Without the file list we can still spot a couple of tools from the commands.
+        if (/\bgit\s+clone\b/.test(commandText)) {
+          list.push({ id: "git", name: "Git", why: "Used to download the project's code.", check: "git --version", link: "https://git-scm.com/downloads" });
+        }
+        if (/\bdocker\b/.test(commandText)) {
+          list.push({ id: "docker", name: "Docker", why: "Runs the project inside a ready-made container.", check: "docker --version", link: "https://www.docker.com/products/docker-desktop/" });
+        }
+        return list;
+      }
+
+      if (type === "JavaScript / Node.js project") {
+        list.push({ id: "node", name: "Node.js", why: "Needed to run JavaScript projects and install their libraries.", check: "node --version", link: "https://nodejs.org/" });
+      }
+      if (type === "Python project") {
+        list.push({ id: "python", name: "Python 3", why: "Needed to run Python code and install its packages.", check: "python --version", link: "https://www.python.org/downloads/" });
+      }
+      if (/\bgit\s+clone\b/.test(commandText)) {
+        list.push({ id: "git", name: "Git", why: "Used to download the project's code.", check: "git --version", link: "https://git-scm.com/downloads" });
+      }
+      if (type === "Go project") {
+        list.push({ id: "go", name: "Go", why: "Needed to build and run Go programs.", check: "go version", link: "https://go.dev/dl/" });
+      }
+      if (type === "Rust project") {
+        list.push({ id: "rust", name: "Rust (with Cargo)", why: "Needed to build and run Rust programs.", check: "cargo --version", link: "https://rustup.rs/" });
+      }
+      if (type === "Ruby project") {
+        list.push({ id: "ruby", name: "Ruby", why: "Needed to run Ruby code and its gems.", check: "ruby --version", link: "https://www.ruby-lang.org/en/downloads/" });
+      }
+      if (type === "PHP project") {
+        list.push({ id: "php", name: "PHP and Composer", why: "Needed to run PHP code and install its libraries.", check: "php --version", link: "https://getcomposer.org/download/" });
+      }
+      if (type === "Java / Kotlin project") {
+        list.push({ id: "java", name: "Java (JDK)", why: "Needed to build and run Java/Kotlin projects.", check: "java -version", link: "https://adoptium.net/" });
+      }
+      if (type === ".NET (C#) project") {
+        list.push({ id: "dotnet", name: ".NET SDK", why: "Needed to build and run .NET projects.", check: "dotnet --version", link: "https://dotnet.microsoft.com/download" });
+      }
+      if (type === "Dart / Flutter project") {
+        list.push({ id: "flutter", name: "Flutter", why: "Needed to build and run Flutter apps.", check: "flutter --version", link: "https://docs.flutter.dev/get-started/install" });
+      }
+      if (hasTopLevelFile(items, "cmakelists.txt")) {
+        list.push({ id: "cmake", name: "CMake and a C/C++ compiler", why: "Needed to build the C/C++ code.", check: "cmake --version", link: "https://cmake.org/download/" });
+      }
+      if (hasTopLevelFile(items, "makefile") || /^make\b/i.test(commandText)) {
+        list.push({ id: "make", name: "Make", why: "Runs the shortcut commands in the project's Makefile.", check: "make --version", link: "https://www.gnu.org/software/make/" });
+      }
+      if (hasTopLevelFile(items, ["dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "compose.yml"]) || /\bdocker\b/.test(commandText)) {
+        list.push({ id: "docker", name: "Docker", why: "Runs the project inside a ready-made container so you don't have to install its services by hand.", check: "docker --version", link: "https://www.docker.com/products/docker-desktop/" });
+      }
+
+      return list;
+    }
+
+    function renderRequirements(items, commands, body) {
+      const all = buildRequirements(items, commands);
+      const tools = all.filter(function (item) { return item.id !== "terminal"; });
+
+      let intro;
+      if (!items) {
+        intro = "Couldn't load the file list, so this list may be incomplete.";
+      } else if (tools.length === 0) {
+        intro = "No special tools were detected from the top-level files — you just need a terminal (and a browser if it's a website).";
+      } else {
+        intro = "You'll need these on your computer before running the project's setup steps. Click a name to open its download page.";
+      }
+
+      const rows = all.map(function (req) {
+        const nameHtml = req.link
+          ? '<a href="' + escapeHtml(req.link) + '" target="_blank" rel="noopener">' + escapeHtml(req.name) + "</a>"
+          : escapeHtml(req.name);
+
+        let desc = escapeHtml(req.why);
+        if (req.check) {
+          desc += " To check if you already have it, type <code>" + escapeHtml(req.check) + "</code> in a terminal.";
+        }
+
+        return (
+          "<li>" +
+            '<div class="info-name">' + nameHtml + "</div>" +
+            '<p class="info-desc">' + desc + "</p>" +
+          "</li>"
+        );
+      }).join("");
+
+      body.innerHTML =
+        '<p class="run-note">' + escapeHtml(intro) + "</p>" +
+        '<ul class="info-list">' + rows + "</ul>";
+    }
+
+    /* ---------- Step D: setup difficulty badge (feature 12) ---------- */
+
+    function formatNameList(names) {
+      if (names.length === 0) {
+        return "";
+      }
+      if (names.length === 1) {
+        return names[0];
+      }
+      if (names.length === 2) {
+        return names[0] + " and " + names[1];
+      }
+      return names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
+    }
+
+    function computeDifficulty(commands, items, markdown) {
+      if (!commands || commands.length === 0) {
+        return {
+          level: "unknown",
+          word: null,
+          reason: "couldn't find setup steps in the README."
+        };
+      }
+
+      const reqs = buildRequirements(items, commands).filter(function (req) {
+        return req.id !== "terminal";
+      });
+      const toolNames = reqs.map(function (req) { return req.name; });
+      const hasDocker = reqs.some(function (req) { return req.id === "docker"; }) ||
+        commands.some(function (cmd) { return /^docker\b/i.test(cmd); });
+      const hasKeys = hasEnvExampleFile(items) || findSecretMentions(markdown).length > 0;
+
+      let points = 0;
+      if (commands.length > 2) {
+        points += 1;
+      }
+      if (commands.length > 5) {
+        points += 1;
+      }
+      if (toolNames.length > 1) {
+        points += 1;
+      }
+      if (hasDocker) {
+        points += 1;
+      }
+      if (hasKeys) {
+        points += 1;
+      }
+
+      let level, word;
+      if (points <= 1) {
+        level = "easy";
+        word = "Easy";
+      } else if (points <= 3) {
+        level = "medium";
+        word = "Medium";
+      } else {
+        level = "hard";
+        word = "Hard";
+      }
+
+      const parts = [commands.length + (commands.length === 1 ? " command" : " commands")];
+      if (toolNames.length > 0) {
+        parts.push("needs " + formatNameList(toolNames));
+      }
+      if (hasKeys) {
+        parts.push("needs an account or key");
+      }
+
+      return { level: level, word: word, reason: parts.join(", ") + "." };
+    }
+
+    function showDifficultyBadge(commands, items, markdown) {
+      const card = result.querySelector(".repo-card");
+      if (!card) {
+        return;
+      }
+
+      const info = computeDifficulty(commands, items, markdown);
+      const badge = document.createElement("p");
+      badge.className = "project-type difficulty-" + info.level;
+
+      if (info.level === "unknown") {
+        badge.textContent = "Setup: not clear — " + info.reason;
+      } else {
+        badge.innerHTML = "Setup looks <strong>" + escapeHtml(info.word) + "</strong> — " + escapeHtml(info.reason);
+      }
+
+      card.appendChild(badge);
+    }
+
+    /* ---------- Step E: accounts and keys warning (feature 13) ---------- */
+
+    // Files like ".env.example" show which secret settings a project expects.
+    function hasEnvExampleFile(items) {
+      return (items || []).some(function (item) {
+        return item.type !== "dir" && /^\.env.*\.(example|sample|template|dist)$/i.test(item.name);
+      });
+    }
+
+    function findEnvExampleFiles(items) {
+      return (items || []).filter(function (item) {
+        return item.type !== "dir" && /^\.env.*\.(example|sample|template|dist)$/i.test(item.name);
+      });
+    }
+
+    // Things the README might say that mean "you need an account or a key".
+    function findSecretMentions(markdown) {
+      const text = String(markdown || "");
+      const patterns = [
+        { re: /\bapi[ _-]?keys?\b/i, label: "API keys" },
+        { re: /\b(access|auth|github)[ _-]?tokens?\b|\bpersonal access token\b/i, label: "access tokens" },
+        { re: /\bclient[ _-]?secret\b|\bsecret[ _-]?keys?\b/i, label: "secret keys" },
+        { re: /\bsign[ _-]?up\b|\bcreate an account\b|\bregister\b/i, label: "creating an account" }
+      ];
+
+      const found = [];
+      patterns.forEach(function (pattern) {
+        if (pattern.re.test(text) && found.indexOf(pattern.label) === -1) {
+          found.push(pattern.label);
+        }
+      });
+      return found;
+    }
+
+    // Pull variable names (never values!) out of an example .env file.
+    function extractEnvKeys(content) {
+      const keys = [];
+      const seen = new Set();
+      String(content || "").split(/\r?\n/).forEach(function (line) {
+        const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+        if (!match) {
+          return;
+        }
+        const key = match[1];
+        if (!seen.has(key)) {
+          seen.add(key);
+          keys.push(key);
+        }
+      });
+      return keys;
+    }
+
+    // A friendly guess at what a setting name is for.
+    function describeKeyName(key) {
+      const k = key.toUpperCase();
+      if (/^OPENAI/.test(k)) { return "OpenAI API key"; }
+      if (/^ANTHROPIC/.test(k)) { return "Anthropic (Claude) API key"; }
+      if (/^(GEMINI|GOOGLE)/.test(k)) { return "Google / Gemini API key"; }
+      if (/^HUGGINGFACE|^HF_/.test(k)) { return "Hugging Face token"; }
+      if (/^GITHUB/.test(k)) { return "GitHub token"; }
+      if (/^DISCORD/.test(k)) { return "Discord bot token"; }
+      if (/^SLACK/.test(k)) { return "Slack token"; }
+      if (/^STRIPE/.test(k)) { return "Stripe key"; }
+      if (/^AWS_/.test(k)) { return "Amazon AWS setting"; }
+      if (/^AZURE/.test(k)) { return "Microsoft Azure setting"; }
+      if (/^TWITTER|^X_API/.test(k)) { return "X (Twitter) API key"; }
+      if (/^REPLICATE/.test(k)) { return "Replicate API token"; }
+      if (/^PINECONE/.test(k)) { return "Pinecone API key"; }
+      if (/^DATABASE_URL|^DB_/.test(k)) { return "database connection setting"; }
+      if (/SECRET|^JWT/.test(k)) { return "secret signing key"; }
+      if (/_URL$|^BASE_URL|^HOST$|^PORT$/.test(k)) { return "address / connection setting"; }
+      return "";
+    }
+
+    function renderSecrets(items, markdown, body) {
+      const mentions = findSecretMentions(markdown);
+      const envFiles = findEnvExampleFiles(items);
+      const realEnv = hasTopLevelFile(items, [".env"]);
+
+      if (mentions.length === 0 && envFiles.length === 0 && !realEnv) {
+        body.innerHTML = '<p class="no-readme">Nothing obvious — no API keys or accounts were mentioned in the README or example settings.</p>';
+        return;
+      }
+
+      const parts = [];
+
+      if (mentions.length > 0) {
+        parts.push(
+          '<p class="run-note">The README mentions <strong>' + escapeHtml(mentions.join(", ")) +
+          "</strong>. You may need to create a free account or key before some parts of the project work.</p>"
+        );
+      }
+
+      if (realEnv) {
+        parts.push(
+          '<p class="run-note">This repo includes a <code>.env</code> file — it may contain real settings, so don\'t share its contents.</p>'
+        );
+      }
+
+      if (envFiles.length > 0) {
+        const fileName = envFiles[0].name;
+        const downloadUrl = envFiles[0].download_url;
+
+        parts.push(
+          '<p class="run-note">This project has a <code>' + escapeHtml(fileName) +
+          "</code> file. It shows which secret settings the project expects you to provide (never real secrets).</p>"
+        );
+
+        if (downloadUrl) {
+          // Reading a raw file from raw.githubusercontent.com does not use the GitHub API limit.
+          fetch(downloadUrl).then(function (response) {
+            if (!response.ok) {
+              throw new Error("bad status");
+            }
+            return response.text();
+          }).then(function (text) {
+            const keys = extractEnvKeys(text);
+            if (keys.length === 0) {
+              return;
+            }
+
+            const shown = keys.slice(0, 15);
+            const rows = shown.map(function (key) {
+              const friendly = describeKeyName(key);
+              return (
+                "<li>" +
+                  '<div class="info-name"><span class="key-name">' + escapeHtml(key) + "</span></div>" +
+                  (friendly ? '<p class="info-desc">' + escapeHtml(friendly) + "</p>" : "") +
+                "</li>"
+              );
+            }).join("");
+
+            let extra = "";
+            if (keys.length > shown.length) {
+              extra = '<p class="run-note">…and ' + (keys.length - shown.length) + " more settings.</p>";
+            }
+
+            const list = document.createElement("div");
+            list.innerHTML = '<ul class="info-list">' + rows + "</ul>" + extra;
+            body.appendChild(list);
+          }).catch(function () {
+            // If the example file can't be read, the note above is still helpful.
+          });
+        }
+      }
+
+      body.innerHTML = parts.join("");
+    }
+
     /* ---------- Main action ---------- */
 
     async function analyze() {
@@ -1142,28 +2158,45 @@
         const filesBody = addSection("What's inside", "Loading file list…");
         const foldersBody = addSection("Folders explained", "Loading folder guide…");
         const keyFilesBody = addSection("Key files", "Loading key files…");
+        const requirementsBody = addSection("Before you start", "Checking what you need…");
+        const runBody = addSection("How to run it", "Looking for setup steps in the README…");
+        const secretsBody = addSection("Accounts and keys", "Checking for secret settings…");
         const readmeBody = addSection("README", "Loading README…", "readme-body");
 
-        await Promise.all([
-          loadContents(parsed.owner, parsed.repo, filesBody).then(function (items) {
-            if (!items) {
-              // The file list failed to load, so these sections can't be built.
-              foldersBody.innerHTML = '<p class="no-readme">Could not load the folders.</p>';
-              keyFilesBody.innerHTML = '<p class="no-readme">Could not load the key files.</p>';
-              return;
-            }
+        // Load the file list and the README at the same time.
+        const contentsPromise = loadContents(parsed.owner, parsed.repo, filesBody).then(function (items) {
+          if (!items) {
+            // The file list failed to load, so these sections can't be built.
+            foldersBody.innerHTML = '<p class="no-readme">Could not load the folders.</p>';
+            keyFilesBody.innerHTML = '<p class="no-readme">Could not load the key files.</p>';
+            return null;
+          }
 
-            // Step 5: now that we know which files exist, guess the project type.
-            showProjectBadge(detectProjectType(items));
+          // Step 5: now that we know which files exist, guess the project type.
+          showProjectBadge(detectProjectType(items));
 
-            // Step 6: point out the well-known setup files.
-            renderKeyFiles(items, keyFilesBody);
+          // Step 6: point out the well-known setup files.
+          renderKeyFiles(items, keyFilesBody);
 
-            // Step 7: explain each top-level folder in one line.
-            renderFolderGuide(items, foldersBody);
-          }),
-          loadReadme(parsed.owner, parsed.repo, readmeBody, summaryBody, repo.description)
-        ]);
+          // Step 7: explain each top-level folder in one line.
+          renderFolderGuide(items, foldersBody);
+
+          return items;
+        });
+
+        const readmePromise = loadReadme(parsed.owner, parsed.repo, readmeBody, summaryBody, repo.description);
+
+        const results = await Promise.all([contentsPromise, readmePromise]);
+        const items = results[0];
+        const markdown = results[1];
+        const readmeLoaded = markdown !== null;
+
+        // Version 2: "How do I run it?" sections.
+        const commands = readmeLoaded ? extractCommands(markdown) : [];
+        renderRequirements(items, commands, requirementsBody);
+        renderRunInstructions(commands, readmeLoaded, runBody);
+        renderSecrets(items, markdown, secretsBody);
+        showDifficultyBadge(commands, items, markdown);
       } finally {
         button.disabled = false;
         button.textContent = "Analyze";
