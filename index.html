@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Repo Explainer</title>
+  <style>
+    /* Simple, clean styling so the page is easy to read */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f8;
+      color: #1f2933;
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    main {
+      width: 100%;
+      max-width: 720px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin: 0 0 8px;
+    }
+
+    p.lead {
+      color: #52606d;
+      margin: 0 0 24px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1px solid #cbd2d9;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    input[type="text"]:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+      border-color: transparent;
+    }
+
+    button {
+      padding: 12px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: #2563eb;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    button:disabled {
+      background: #93b4f5;
+      cursor: wait;
+    }
+
+    #result {
+      margin-top: 24px;
+      padding: 16px;
+      background: #ffffff;
+      border: 1px solid #e4e7eb;
+      border-radius: 8px;
+      display: none;
+      word-break: break-word;
+    }
+
+    #result.visible {
+      display: block;
+    }
+
+    .message {
+      margin: 0;
+    }
+
+    .message.error {
+      color: #b42318;
+    }
+
+    /* Repo card */
+    .repo-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+
+    .repo-card h2 a {
+      color: #1d4ed8;
+      text-decoration: none;
+    }
+
+    .repo-card h2 a:hover {
+      text-decoration: underline;
+    }
+
+    .repo-card .description {
+      margin: 0 0 16px;
+      color: #3e4c59;
+    }
+
+    .repo-card .description.missing {
+      color: #7b8794;
+      font-style: italic;
+    }
+
+    .repo-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+      margin: 0;
+      padding: 12px 0 0;
+      border-top: 1px solid #e4e7eb;
+      list-style: none;
+      color: #52606d;
+      font-size: 0.95rem;
+    }
+
+    .repo-stats strong {
+      color: #1f2933;
+    }
+
+    /* Project type badge (Step 5) */
+    .project-type {
+      display: inline-block;
+      margin: 14px 0 0;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      background: #eaf1ff;
+      color: #1d4ed8;
+      border-radius: 999px;
+    }
+
+    .project-type strong {
+      font-weight: 700;
+    }
+
+    .project-type.unknown {
+      background: #f0f2f5;
+      color: #52606d;
+    }
+
+    /* Sections under the repo card (files, README) */
+    .repo-section {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #e4e7eb;
+    }
+
+    .repo-section > h3 {
+      margin: 0 0 12px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #7b8794;
+    }
+
+    /* Top-level file list (Step 4) */
+    .file-summary {
+      margin: 0 0 10px;
+      color: #52606d;
+      font-size: 0.92rem;
+    }
+
+    .file-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #e4e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .file-list li + li {
+      border-top: 1px solid #e4e7eb;
+    }
+
+    .file-list a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      color: #1f2933;
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+
+    .file-list a:hover {
+      background: #f4f6f8;
+    }
+
+    .file-icon {
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .file-kind {
+      margin-left: auto;
+      color: #7b8794;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Key files (Step 6) and folder explanations (Step 7) */
+    .info-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #e4e7eb;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .info-list li + li {
+      border-top: 1px solid #e4e7eb;
+    }
+
+    .info-list li {
+      padding: 10px 12px;
+    }
+
+    .info-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .info-name a {
+      color: #1f2933;
+      text-decoration: none;
+    }
+
+    .info-name a:hover {
+      color: #1d4ed8;
+      text-decoration: underline;
+    }
+
+    .info-desc {
+      margin: 3px 0 0;
+      color: #52606d;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .loading-note {
+      margin: 0;
+      color: #52606d;
+      font-style: italic;
+    }
+
+    .no-readme {
+      margin: 0;
+      color: #7b8794;
+      font-style: italic;
+    }
+
+    /* The rendered README ("markdown" = light formatting like # headings and * lists) */
+    .readme-body {
+      line-height: 1.6;
+      font-size: 0.98rem;
+    }
+
+    .readme-body > :first-child {
+      margin-top: 0;
+    }
+
+    .readme-body > :last-child {
+      margin-bottom: 0;
+    }
+
+    .readme-body h1,
+    .readme-body h2 {
+      margin: 24px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e4e7eb;
+      line-height: 1.3;
+    }
+
+    .readme-body h1 { font-size: 1.45rem; }
+    .readme-body h2 { font-size: 1.2rem; }
+    .readme-body h3 { font-size: 1.05rem; margin: 20px 0 8px; }
+    .readme-body h4,
+    .readme-body h5,
+    .readme-body h6 { font-size: 1rem; margin: 16px 0 6px; }
+
+    .readme-body p,
+    .readme-body ul,
+    .readme-body ol,
+    .readme-body blockquote,
+    .readme-body pre,
+    .readme-body table {
+      margin: 0 0 14px;
+    }
+
+    .readme-body a {
+      color: #1d4ed8;
+    }
+
+    .readme-body img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .readme-body code {
+      padding: 2px 5px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9em;
+      background: #f0f2f5;
+      border-radius: 4px;
+    }
+
+    .readme-body pre {
+      padding: 12px 14px;
+      overflow-x: auto;
+      background: #f0f2f5;
+      border-radius: 6px;
+    }
+
+    .readme-body pre code {
+      padding: 0;
+      background: transparent;
+      font-size: 0.88rem;
+    }
+
+    .readme-body blockquote {
+      padding: 4px 14px;
+      border-left: 4px solid #cbd2d9;
+      color: #52606d;
+    }
+
+    .readme-body table {
+      border-collapse: collapse;
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .readme-body th,
+    .readme-body td {
+      padding: 6px 12px;
+      border: 1px solid #e4e7eb;
+      text-align: left;
+    }
+
+    .readme-body th {
+      background: #f4f6f8;
+    }
+
+    .readme-body hr {
+      border: none;
+      border-top: 1px solid #e4e7eb;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Repo Explainer</h1>
+    <p class="lead">Paste a GitHub repository link below and click Analyze.</p>
+
+    <div class="search-box">
+      <input
+        type="text"
+        id="repo-link"
+        placeholder="https://github.com/owner/repo"
+        aria-label="GitHub repository link"
+      >
+      <button id="analyze-btn" type="button">Analyze</button>
+    </div>
+
+    <div id="result" aria-live="polite"></div>
+  </main>
+
+  <!-- Two small helper libraries loaded from a public CDN (internet needed):
+       marked  = turns markdown into HTML
+       DOMPurify = cleans the HTML so a repo's README can't run nasty code -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+
+  <script>
+    const input = document.getElementById("repo-link");
+    const button = document.getElementById("analyze-btn");
+    const result = document.getElementById("result");
+
+    /* ---------- Helpers ---------- */
+
+    // Make text safe to put inside HTML (so strange characters can't break the page).
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Show a plain message in the result box.
+    function showMessage(text, isError) {
+      result.innerHTML =
+        '<p class="message' + (isError ? " error" : "") + '">' +
+        escapeHtml(text) +
+        "</p>";
+      result.classList.add("visible");
+    }
+
+    // Turn "https://github.com/owner/repo" (or "owner/repo") into { owner, repo }.
+    // Returns null if it doesn't look like a GitHub repo link.
+    function parseRepoLink(link) {
+      // Remove a leading https:// or http:// and trailing slashes or ".git".
+      let cleaned = link.trim()
+        .replace(/^https?:\/\//i, "")
+        .replace(/^www\./i, "")
+        .replace(/\/+$/, "")
+        .replace(/\.git$/i, "");
+
+      // Strip "github.com/" if it's there.
+      cleaned = cleaned.replace(/^github\.com\//i, "");
+
+      const parts = cleaned.split("/").filter(function (part) {
+        return part.length > 0;
+      });
+
+      // A repo link needs at least "owner/repo" (extra parts like /tree/main are ignored).
+      if (parts.length < 2) {
+        return null;
+      }
+
+      const owner = parts[0];
+      const repo = parts[1];
+
+      // Simple sanity check: GitHub names only use letters, numbers, -, _, .
+      const namePattern = /^[A-Za-z0-9._-]+$/;
+      if (!namePattern.test(owner) || !namePattern.test(repo)) {
+        return null;
+      }
+
+      return { owner: owner, repo: repo };
+    }
+
+    // Format "2024-05-01T12:00:00Z" as something like "May 1, 2024".
+    function formatDate(isoDate) {
+      const date = new Date(isoDate);
+      if (isNaN(date.getTime())) {
+        return "Unknown";
+      }
+      return date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
+
+    // Ask GitHub for something and return a friendly error message if it fails.
+    // Returns { ok: true, response } or { ok: false, message, isRateLimit }
+    async function githubFetch(url, headers) {
+      try {
+        const response = await fetch(url, { headers: headers });
+
+        if (response.status === 404) {
+          return { ok: false, status: 404, message: "Repo not found. Check that the link is spelled right and that the repo is public." };
+        }
+
+        if (response.status === 403 || response.status === 429) {
+          return { ok: false, status: response.status, isRateLimit: true, message: "GitHub is limiting how many requests we can make right now. Please wait a few minutes and try again." };
+        }
+
+        if (!response.ok) {
+          return { ok: false, status: response.status, message: "GitHub returned an unexpected problem (code " + response.status + "). Please try again." };
+        }
+
+        return { ok: true, response: response };
+      } catch (error) {
+        return { ok: false, message: "Couldn't reach GitHub. Check your internet connection and try again." };
+      }
+    }
+
+    /* ---------- Step 2: fetch the repo info and show a card ---------- */
+
+    function showRepoCard(repo) {
+      const description = repo.description
+        ? '<p class="description">' + escapeHtml(repo.description) + "</p>"
+        : '<p class="description missing">No description provided.</p>';
+
+      const stars = typeof repo.stargazers_count === "number"
+        ? repo.stargazers_count.toLocaleString()
+        : "Unknown";
+      const language = repo.language || "Not specified";
+      const lastUpdated = formatDate(repo.pushed_at || repo.updated_at);
+
+      result.innerHTML =
+        '<section class="repo-card">' +
+          '<h2><a href="' + escapeHtml(repo.html_url) + '" target="_blank" rel="noopener">' +
+            escapeHtml(repo.full_name) +
+          "</a></h2>" +
+          description +
+          '<ul class="repo-stats">' +
+            "<li><strong>Stars:</strong> " + escapeHtml(stars) + "</li>" +
+            "<li><strong>Main language:</strong> " + escapeHtml(language) + "</li>" +
+            "<li><strong>Last updated:</strong> " + escapeHtml(lastUpdated) + "</li>" +
+          "</ul>" +
+        "</section>";
+
+      result.classList.add("visible");
+    }
+
+    /* ---------- Step 3: fetch the README and show it nicely ---------- */
+
+    // Add a titled section under the repo card. Returns the box where the content goes.
+    function addSection(title, loadingText, bodyClass) {
+      const section = document.createElement("section");
+      section.className = "repo-section";
+
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      section.appendChild(heading);
+
+      const body = document.createElement("div");
+      if (bodyClass) {
+        body.className = bodyClass;
+      }
+      body.innerHTML = '<p class="loading-note">' + escapeHtml(loadingText) + "</p>";
+      section.appendChild(body);
+
+      result.appendChild(section);
+      return body;
+    }
+
+    // READMEs often use shortcuts like "docs/logo.png" or "CONTRIBUTING.md".
+    // This turns those into full GitHub web addresses so links and images work.
+    function fixRelativeLinks(container, owner, repo) {
+      const rawBase = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/HEAD/";
+      const webBase = "https://github.com/" + owner + "/" + repo + "/blob/HEAD/";
+
+      function isAbsolute(url) {
+        return /^(https?:|mailto:|#|\/\/|data:|blob:)/i.test(url);
+      }
+
+      // A leading "/" in a README means "from the top of the repo", so we
+      // remove it before joining the address to the repo's base address.
+      function resolve(url, base) {
+        if (!url || isAbsolute(url)) {
+          return url;
+        }
+        const clean = url.replace(/^\/+/, "");
+        try {
+          return new URL(clean, base).href;
+        } catch (error) {
+          return base + clean;
+        }
+      }
+
+      function toRaw(url) {
+        return resolve(url, rawBase);
+      }
+
+      function toWeb(url) {
+        return resolve(url, webBase);
+      }
+
+      // "srcset" can hold several image addresses separated by commas,
+      // like: "small.png 1x, big.png 2x". Fix each address.
+      function fixSrcset(value) {
+        return value.split(",").map(function (part) {
+          const trimmed = part.trim();
+          if (trimmed === "") {
+            return "";
+          }
+          const pieces = trimmed.split(/\s+/);
+          const url = pieces.shift();
+          return [toRaw(url)].concat(pieces).join(" ");
+        }).join(", ");
+      }
+
+      // Normal image/media addresses (img, source, video, audio).
+      container.querySelectorAll("img[src], source[src], video[src], audio[src]").forEach(function (el) {
+        el.setAttribute("src", toRaw(el.getAttribute("src")));
+      });
+
+      // <picture> uses <source srcset="..."> for light/dark versions, which is
+      // why a README logo can break if we only look at <img src>.
+      container.querySelectorAll("img[srcset], source[srcset]").forEach(function (el) {
+        el.setAttribute("srcset", fixSrcset(el.getAttribute("srcset")));
+      });
+
+      container.querySelectorAll("a[href]").forEach(function (a) {
+        a.setAttribute("href", toWeb(a.getAttribute("href")));
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener");
+      });
+    }
+
+    async function loadReadme(owner, repo, body) {
+      const url =
+        "https://api.github.com/repos/" +
+        encodeURIComponent(owner) + "/" +
+        encodeURIComponent(repo) + "/readme";
+
+      const outcome = await githubFetch(url, {
+        Accept: "application/vnd.github.raw"
+      });
+
+      if (!outcome.ok) {
+        // A missing README is normal and not an error the user needs to worry about.
+        if (outcome.message.indexOf("Repo not found") !== -1) {
+          body.innerHTML = '<p class="no-readme">This repo doesn\'t have a README.</p>';
+        } else {
+          body.innerHTML = '<p class="message error">' + escapeHtml(outcome.message) + "</p>";
+        }
+        return;
+      }
+
+      const markdown = await outcome.response.text();
+
+      if (window.marked && window.DOMPurify) {
+        // Turn the markdown text into HTML, then clean it for safety.
+        const html = marked.parse(markdown);
+        body.innerHTML = DOMPurify.sanitize(html);
+        fixRelativeLinks(body, owner, repo);
+      } else {
+        // If the helper libraries didn't load, still show the raw text.
+        body.innerHTML = '<pre><code>' + escapeHtml(markdown) + "</code></pre>";
+      }
+    }
+
+    /* ---------- Step 4 & 5: top-level file list + project type ---------- */
+
+    // Ask GitHub for the files and folders at the top level of the repo.
+    // Returns the sorted list, or null if it couldn't be loaded.
+    async function loadContents(owner, repo, body) {
+      const url =
+        "https://api.github.com/repos/" +
+        encodeURIComponent(owner) + "/" +
+        encodeURIComponent(repo) + "/contents/";
+
+      const outcome = await githubFetch(url, {
+        Accept: "application/vnd.github+json"
+      });
+
+      if (!outcome.ok) {
+        if (outcome.status === 404) {
+          body.innerHTML = '<p class="no-readme">This repo looks empty — there are no files to show.</p>';
+        } else {
+          body.innerHTML = '<p class="message error">' + escapeHtml(outcome.message) + "</p>";
+        }
+        return null;
+      }
+
+      const items = await outcome.response.json();
+
+      if (!Array.isArray(items)) {
+        body.innerHTML = '<p class="message error">GitHub sent an unexpected reply for the file list.</p>';
+        return null;
+      }
+
+      // Put folders first, then files; alphabetically inside each group.
+      const sorted = items.slice().sort(function (a, b) {
+        const aIsFolder = a.type === "dir" ? 0 : 1;
+        const bIsFolder = b.type === "dir" ? 0 : 1;
+        if (aIsFolder !== bIsFolder) {
+          return aIsFolder - bIsFolder;
+        }
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      });
+
+      if (sorted.length === 0) {
+        body.innerHTML = '<p class="no-readme">There are no files at the top level of this repo.</p>';
+        return sorted;
+      }
+
+      const folderCount = sorted.filter(function (item) { return item.type === "dir"; }).length;
+      const fileCount = sorted.length - folderCount;
+
+      const summary =
+        folderCount + (folderCount === 1 ? " folder" : " folders") +
+        " and " +
+        fileCount + (fileCount === 1 ? " file" : " files") +
+        " at the top level.";
+
+      const rows = sorted.map(function (item) {
+        const isFolder = item.type === "dir";
+        const href = item.html_url || ("https://github.com/" + owner + "/" + repo);
+        return (
+          '<li><a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">' +
+            '<span class="file-icon">' + (isFolder ? "📁" : "📄") + "</span>" +
+            "<span>" + escapeHtml(item.name) + "</span>" +
+            '<span class="file-kind">' + (isFolder ? "folder" : "file") + "</span>" +
+          "</a></li>"
+        );
+      }).join("");
+
+      body.innerHTML =
+        '<p class="file-summary">' + escapeHtml(summary) + "</p>" +
+        '<ul class="file-list">' + rows + "</ul>";
+
+      return sorted;
+    }
+
+    // Simple "if this file exists, it's probably a ___ project" rules.
+    // Order matters: the first matching rule wins.
+    const PROJECT_RULES = [
+      { label: "JavaScript / Node.js project", files: ["package.json"] },
+      { label: "Python project", files: ["requirements.txt", "pyproject.toml", "setup.py", "pipfile"] },
+      { label: "Go project", files: ["go.mod"] },
+      { label: "Rust project", files: ["cargo.toml"] },
+      { label: "Ruby project", files: ["gemfile"] },
+      { label: "PHP project", files: ["composer.json"] },
+      { label: "Java / Kotlin project", files: ["pom.xml", "build.gradle", "build.gradle.kts"] },
+      { label: "C / C++ project", files: ["cmakelists.txt"] },
+      { label: "Dart / Flutter project", files: ["pubspec.yaml"] }
+    ];
+
+    function detectProjectType(items) {
+      const names = new Set(items.map(function (item) { return item.name.toLowerCase(); }));
+      const files = items
+        .filter(function (item) { return item.type !== "dir"; })
+        .map(function (item) { return item.name.toLowerCase(); });
+
+      for (let i = 0; i < PROJECT_RULES.length; i++) {
+        const rule = PROJECT_RULES[i];
+        const matched = rule.files.some(function (file) { return names.has(file); });
+        if (matched) {
+          return rule.label;
+        }
+      }
+
+      // A few extra guesses based on file endings, for repos without the usual setup files.
+      if (files.some(function (name) { return name.endsWith(".py"); })) {
+        return "Python project";
+      }
+      if (files.some(function (name) { return name.endsWith(".csproj") || name.endsWith(".sln"); })) {
+        return ".NET (C#) project";
+      }
+      if (names.has("index.html")) {
+        return "Simple HTML website";
+      }
+
+      return null;
+    }
+
+    // Add the "Looks like: ___ project" badge to the repo card.
+    function showProjectBadge(label) {
+      const card = result.querySelector(".repo-card");
+      if (!card) {
+        return;
+      }
+
+      const badge = document.createElement("p");
+      badge.className = "project-type";
+
+      if (label) {
+        badge.innerHTML = "Looks like: <strong>" + escapeHtml(label) + "</strong>";
+      } else {
+        badge.classList.add("unknown");
+        badge.textContent = "Couldn't recognise the project type from the top-level files.";
+      }
+
+      card.appendChild(badge);
+    }
+
+    /* ---------- Step 6: key file spotter ---------- */
+
+    // Well-known file names and what beginners should know about them.
+    const KEY_FILES = {
+      "readme.md": "The project's front page: what it is and how to use it (shown below).",
+      "package.json": "Lists the project's scripts and the JavaScript libraries it needs.",
+      "package-lock.json": "Locks the exact versions of JavaScript libraries so installs are repeatable.",
+      "yarn.lock": "Locks the exact versions of JavaScript libraries for the Yarn tool.",
+      "pnpm-lock.yaml": "Locks the exact versions of JavaScript libraries for the pnpm tool.",
+      "tsconfig.json": "Settings for the TypeScript compiler.",
+      "requirements.txt": "Lists the Python packages this project needs.",
+      "pyproject.toml": "Python project settings and the list of Python packages it needs.",
+      "setup.py": "An older style Python install script that lists what the package needs.",
+      "pipfile": "Python package list used by the Pipenv tool.",
+      "poetry.lock": "Locks the exact Python package versions chosen by Poetry.",
+      "go.mod": "Go module file: names the module and the Go packages it needs.",
+      "go.sum": "Locks the exact Go package versions and their checksums.",
+      "cargo.toml": "Rust project settings and the libraries it depends on.",
+      "cargo.lock": "Locks the exact Rust library versions.",
+      "gemfile": "Lists the Ruby gems (libraries) the project needs.",
+      "composer.json": "PHP project settings and the libraries it needs.",
+      "pom.xml": "Maven settings for a Java project and its libraries.",
+      "build.gradle": "Gradle build settings for a Java/Kotlin project.",
+      "build.gradle.kts": "Gradle build settings for a Kotlin project.",
+      "cmakelists.txt": "Tells CMake how to build the C/C++ code.",
+      "makefile": "Shortcuts for common build and test commands (run with `make`).",
+      "dockerfile": "Recipe for building the project into a Docker container.",
+      "docker-compose.yml": "Starts several connected services (like an app plus a database) with Docker.",
+      "compose.yaml": "Starts several connected services (like an app plus a database) with Docker.",
+      ".env.example": "Shows which secret settings (like API keys) the project expects you to provide.",
+      ".env.sample": "Shows which secret settings (like API keys) the project expects you to provide.",
+      ".env.template": "Shows which secret settings (like API keys) the project expects you to provide.",
+      ".gitignore": "Tells Git which files not to save or upload.",
+      "license": "The legal terms for using and sharing the code.",
+      "license.md": "The legal terms for using and sharing the code.",
+      "copying": "The legal terms for using and sharing the code.",
+      "contributing.md": "How the maintainers want people to contribute changes.",
+      "index.html": "Usually the first page of a website.",
+      "main.py": "Often the file where a Python program starts.",
+      "app.py": "Often the file where a Python program (sometimes a web app) starts.",
+      "main.js": "Often the file where a JavaScript program starts.",
+      "index.js": "Often the file where a JavaScript program starts.",
+      "app.js": "Often the file where a JavaScript program or web server starts."
+    };
+
+    // Find a plain-English note for a file, or null if it's not a well-known file.
+    function explainKeyFile(name) {
+      const lower = name.toLowerCase();
+
+      if (KEY_FILES[lower]) {
+        return KEY_FILES[lower];
+      }
+      if (lower.endsWith(".csproj")) {
+        return ".NET project file listing its build settings and references.";
+      }
+      if (lower.endsWith(".sln")) {
+        return "Groups .NET projects together in a solution.";
+      }
+      if (lower.endsWith(".ipynb")) {
+        return "A Jupyter notebook: code, results, and notes in one file.";
+      }
+
+      return null;
+    }
+
+    function renderKeyFiles(items, body) {
+      const matched = [];
+
+      items.forEach(function (item) {
+        if (item.type === "dir") {
+          return;
+        }
+        const note = explainKeyFile(item.name);
+        if (note) {
+          matched.push({ item: item, note: note });
+        }
+      });
+
+      if (matched.length === 0) {
+        body.innerHTML = '<p class="no-readme">No well-known setup or key files found at the top level.</p>';
+        return;
+      }
+
+      const rows = matched.map(function (entry) {
+        const name = escapeHtml(entry.item.name);
+        const nameHtml = entry.item.html_url
+          ? '<a href="' + escapeHtml(entry.item.html_url) + '" target="_blank" rel="noopener">' + name + "</a>"
+          : name;
+
+        return (
+          "<li>" +
+            '<div class="info-name">' + nameHtml + "</div>" +
+            '<p class="info-desc">' + escapeHtml(entry.note) + "</p>" +
+          "</li>"
+        );
+      }).join("");
+
+      body.innerHTML = '<ul class="info-list">' + rows + "</ul>";
+    }
+
+    /* ---------- Step 7: folder explainer ---------- */
+
+    // Common folder names and what they usually contain.
+    const FOLDER_GUIDE = {
+      "src": "The main source code of the project.",
+      "lib": "Shared library code used by the project.",
+      "app": "Application code (often the main program or website pages).",
+      "docs": "Documentation and guides.",
+      "doc": "Documentation and guides.",
+      "test": "Automated tests that check the code works.",
+      "tests": "Automated tests that check the code works.",
+      "examples": "Small example projects showing how to use this one.",
+      "example": "A small example showing how to use this project.",
+      "demo": "A small demo showing the project in action.",
+      "demos": "Small demos showing the project in action.",
+      "scripts": "Helper scripts for building, testing, or other tasks.",
+      "assets": "Images, fonts, and other media used by the project.",
+      "images": "Pictures used by the project or its documentation.",
+      "img": "Pictures used by the project or its documentation.",
+      "public": "Files served directly to visitors (images, styles, etc.).",
+      "static": "Static files like images and styles served as-is.",
+      "templates": "Reusable page templates (often for websites).",
+      "styles": "Stylesheet files that control how things look.",
+      "css": "Stylesheet files that control how things look.",
+      "components": "Reusable building blocks of the user interface.",
+      "api": "Code for the project's API (how other programs talk to it).",
+      "backend": "Server-side code that runs on the backend.",
+      "server": "Server-side code that runs on the backend.",
+      "frontend": "Browser-side code that runs in the user's browser.",
+      "client": "Browser-side code that runs in the user's browser.",
+      "web": "Code related to the website or web interface.",
+      "data": "Data files the project uses or comes with.",
+      "config": "Configuration files that control settings.",
+      "configs": "Configuration files that control settings.",
+      "utils": "Small helper functions used across the code.",
+      "util": "Small helper functions used across the code.",
+      "tools": "Extra tools and utilities for working with the project.",
+      "benchmark": "Scripts that measure how fast the code runs.",
+      "benchmarks": "Scripts that measure how fast the code runs.",
+      ".github": "GitHub-specific settings, such as automated checks (workflows) and templates.",
+      "vendor": "Third-party code bundled with the project.",
+      "bin": "Command-line programs or launch scripts.",
+      "build": "Generated files ready to run or publish (usually created by a build step).",
+      "dist": "Generated files ready to run or publish (usually created by a build step).",
+      "packages": "Separate sub-packages that are part of the project.",
+      "extra": "Extra optional code, experiments, or add-ons.",
+      "extras": "Extra optional code, experiments, or add-ons.",
+      "setup": "Setup and installation helper files or scripts."
+    };
+
+    function renderFolderGuide(items, body) {
+      const folders = items.filter(function (item) { return item.type === "dir"; });
+
+      if (folders.length === 0) {
+        body.innerHTML = '<p class="no-readme">There are no folders at the top level of this repo.</p>';
+        return;
+      }
+
+      const rows = folders.map(function (folder) {
+        const note = FOLDER_GUIDE[folder.name.toLowerCase()] ||
+          "Not sure — the README may explain what this folder is for.";
+
+        const name = escapeHtml(folder.name);
+        const nameHtml = folder.html_url
+          ? '<a href="' + escapeHtml(folder.html_url) + '" target="_blank" rel="noopener">📁 ' + name + "</a>"
+          : "📁 " + name;
+
+        return (
+          "<li>" +
+            '<div class="info-name">' + nameHtml + "</div>" +
+            '<p class="info-desc">' + escapeHtml(note) + "</p>" +
+          "</li>"
+        );
+      }).join("");
+
+      body.innerHTML = '<ul class="info-list">' + rows + "</ul>";
+    }
+
+    /* ---------- Main action ---------- */
+
+    async function analyze() {
+      const link = input.value.trim();
+
+      if (link === "") {
+        showMessage("Please paste a GitHub link first.", true);
+        return;
+      }
+
+      const parsed = parseRepoLink(link);
+      if (!parsed) {
+        showMessage(
+          "That doesn't look like a GitHub repo link. Try something like https://github.com/owner/repo",
+          true
+        );
+        return;
+      }
+
+      button.disabled = true;
+      showMessage("Loading repo info…", false);
+
+      const apiUrl =
+        "https://api.github.com/repos/" +
+        encodeURIComponent(parsed.owner) + "/" +
+        encodeURIComponent(parsed.repo);
+
+      try {
+        const outcome = await githubFetch(apiUrl, {
+          Accept: "application/vnd.github+json"
+        });
+
+        if (!outcome.ok) {
+          showMessage(outcome.message, true);
+          return;
+        }
+
+        const repo = await outcome.response.json();
+        showRepoCard(repo);
+
+        // Create the result areas first so the order stays the same,
+        // then load the file list and the README at the same time.
+        const filesBody = addSection("What's inside", "Loading file list…");
+        const foldersBody = addSection("Folders explained", "Loading folder guide…");
+        const keyFilesBody = addSection("Key files", "Loading key files…");
+        const readmeBody = addSection("README", "Loading README…", "readme-body");
+
+        await Promise.all([
+          loadContents(parsed.owner, parsed.repo, filesBody).then(function (items) {
+            if (!items) {
+              // The file list failed to load, so these sections can't be built.
+              foldersBody.innerHTML = '<p class="no-readme">Could not load the folders.</p>';
+              keyFilesBody.innerHTML = '<p class="no-readme">Could not load the key files.</p>';
+              return;
+            }
+
+            // Step 5: now that we know which files exist, guess the project type.
+            showProjectBadge(detectProjectType(items));
+
+            // Step 6: point out the well-known setup files.
+            renderKeyFiles(items, keyFilesBody);
+
+            // Step 7: explain each top-level folder in one line.
+            renderFolderGuide(items, foldersBody);
+          }),
+          loadReadme(parsed.owner, parsed.repo, readmeBody)
+        ]);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    button.addEventListener("click", analyze);
+
+    // Pressing Enter in the box should work the same as clicking the button.
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        analyze();
+      }
+    });
+  </script>
+</body>
+</html>
