@@ -276,6 +276,28 @@
       font-style: italic;
     }
 
+    /* Step 8: plain-English summary at the very top */
+    .repo-section.first {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #e4e7eb;
+    }
+
+    .summary-text {
+      margin: 0;
+      line-height: 1.6;
+      font-size: 1rem;
+    }
+
+    .summary-source {
+      margin: 6px 0 0;
+      color: #7b8794;
+      font-size: 0.82rem;
+    }
+
     /* The rendered README ("markdown" = light formatting like # headings and * lists) */
     .readme-body {
       line-height: 1.6;
@@ -527,10 +549,11 @@
 
     /* ---------- Step 3: fetch the README and show it nicely ---------- */
 
-    // Add a titled section under the repo card. Returns the box where the content goes.
-    function addSection(title, loadingText, bodyClass) {
+    // Add a titled section. Returns the box where the content goes.
+    // By default it is added at the bottom; set prepend to true to put it first.
+    function addSection(title, loadingText, bodyClass, prepend) {
       const section = document.createElement("section");
-      section.className = "repo-section";
+      section.className = "repo-section" + (prepend ? " first" : "");
 
       const heading = document.createElement("h3");
       heading.textContent = title;
@@ -543,7 +566,11 @@
       body.innerHTML = '<p class="loading-note">' + escapeHtml(loadingText) + "</p>";
       section.appendChild(body);
 
-      result.appendChild(section);
+      if (prepend) {
+        result.insertBefore(section, result.firstChild);
+      } else {
+        result.appendChild(section);
+      }
       return body;
     }
 
@@ -611,7 +638,114 @@
       });
     }
 
-    async function loadReadme(owner, repo, body) {
+    // Step 8: pull the first real paragraph out of the README and tidy it up.
+    function stripInlineMarkdown(text) {
+      return text
+        .replace(/<!--[\s\S]*?-->/g, " ")                 // hidden comments
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")            // images and badges
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")          // links -> just their label
+        .replace(/<[^>]+>/g, " ")                          // HTML tags
+        .replace(/\*\*(.+?)\*\*/g, "$1")                   // **bold**
+        .replace(/__(.+?)__/g, "$1")                       // __bold__
+        .replace(/\*(.+?)\*/g, "$1")                       // *italic*
+        .replace(/`([^`]+)`/g, "$1")                       // `code`
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function shortenSummary(text, maxLength) {
+      if (text.length <= maxLength) {
+        return text;
+      }
+      const cut = text.slice(0, maxLength);
+      const lastSpace = cut.lastIndexOf(" ");
+      return (lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut) + "…";
+    }
+
+    function extractSummary(markdown) {
+      const lines = String(markdown).split(/\r?\n/);
+      let inCodeBlock = false;
+      let paragraph = [];
+
+      function finishParagraph() {
+        const text = stripInlineMarkdown(paragraph.join(" "));
+        paragraph = [];
+        return text;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+
+        // Skip code blocks entirely.
+        if (/^(```|~~~)/.test(line)) {
+          inCodeBlock = !inCodeBlock;
+          continue;
+        }
+        if (inCodeBlock) {
+          continue;
+        }
+
+        const isBlank = line === "";
+        const isHeading = /^#{1,6}\s/.test(line);
+        const isRule = /^([-*_]\s*){3,}$/.test(line);
+
+        if (isBlank || isHeading || isRule) {
+          if (paragraph.length > 0) {
+            const text = finishParagraph();
+            if (text !== "") {
+              return shortenSummary(text, 400);
+            }
+          }
+          continue;
+        }
+
+        // Ignore HTML blocks, tables, and list items when looking for the intro.
+        if (line.startsWith("<") || line.startsWith("|") || line.startsWith("<!--")) {
+          continue;
+        }
+        if (/^([-*+]|\d+\.)\s+/.test(line) || line.startsWith(">")) {
+          continue;
+        }
+
+        const cleaned = stripInlineMarkdown(line);
+        if (cleaned === "") {
+          continue; // e.g. a line that was only badges or images
+        }
+
+        paragraph.push(cleaned);
+      }
+
+      if (paragraph.length > 0) {
+        const text = finishParagraph();
+        if (text !== "") {
+          return shortenSummary(text, 400);
+        }
+      }
+
+      return null;
+    }
+
+    // Show the summary (or a helpful fallback) in the "What is this?" box.
+    function showSummary(summaryBody, summary, fallbackDescription) {
+      if (summary) {
+        summaryBody.innerHTML =
+          '<p class="summary-text">' + escapeHtml(summary) + "</p>" +
+          '<p class="summary-source">Taken from the start of the README.</p>';
+        return;
+      }
+
+      if (fallbackDescription) {
+        summaryBody.innerHTML =
+          '<p class="summary-text">' + escapeHtml(fallbackDescription) + "</p>" +
+          '<p class="summary-source">From the repo description (no README intro found).</p>';
+        return;
+      }
+
+      summaryBody.innerHTML =
+        '<p class="no-readme">No summary available — this repo has no README intro or description.</p>';
+    }
+
+    async function loadReadme(owner, repo, body, summaryBody, fallbackDescription) {
       const url =
         "https://api.github.com/repos/" +
         encodeURIComponent(owner) + "/" +
@@ -623,15 +757,19 @@
 
       if (!outcome.ok) {
         // A missing README is normal and not an error the user needs to worry about.
-        if (outcome.message.indexOf("Repo not found") !== -1) {
+        if (outcome.status === 404) {
           body.innerHTML = '<p class="no-readme">This repo doesn\'t have a README.</p>';
+          showSummary(summaryBody, null, fallbackDescription);
         } else {
           body.innerHTML = '<p class="message error">' + escapeHtml(outcome.message) + "</p>";
+          summaryBody.innerHTML = '<p class="no-readme">Couldn\'t load the README, so no summary is available.</p>';
         }
         return;
       }
 
       const markdown = await outcome.response.text();
+
+      showSummary(summaryBody, extractSummary(markdown), fallbackDescription);
 
       if (window.marked && window.DOMPurify) {
         // Turn the markdown text into HTML, then clean it for safety.
@@ -977,6 +1115,7 @@
       }
 
       button.disabled = true;
+      button.textContent = "Analyzing…";
       showMessage("Loading repo info…", false);
 
       const apiUrl =
@@ -997,8 +1136,9 @@
         const repo = await outcome.response.json();
         showRepoCard(repo);
 
-        // Create the result areas first so the order stays the same,
-        // then load the file list and the README at the same time.
+        // Create every result area first so the order stays the same while
+        // things load. The summary goes first, then the card follows it.
+        const summaryBody = addSection("What is this?", "Writing a summary…", null, true);
         const filesBody = addSection("What's inside", "Loading file list…");
         const foldersBody = addSection("Folders explained", "Loading folder guide…");
         const keyFilesBody = addSection("Key files", "Loading key files…");
@@ -1022,10 +1162,11 @@
             // Step 7: explain each top-level folder in one line.
             renderFolderGuide(items, foldersBody);
           }),
-          loadReadme(parsed.owner, parsed.repo, readmeBody)
+          loadReadme(parsed.owner, parsed.repo, readmeBody, summaryBody, repo.description)
         ]);
       } finally {
         button.disabled = false;
+        button.textContent = "Analyze";
       }
     }
 
