@@ -1329,6 +1329,153 @@
       100% { opacity: 0; transform: translate3d(var(--dx, 0), 108vh, 0) rotate(var(--spin, 360deg)); }
     }
 
+    /* ---- "Check this before running" notes ---- */
+    .run-risk {
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fff6e0;
+      border: 1px solid #ffe1a1;
+      color: #7a4b00;
+      font-size: .88rem;
+      line-height: 1.45;
+    }
+
+    .run-risk strong {
+      color: #8a4b00;
+    }
+
+    /* ---- AI helper ---- */
+    .ai-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 2px dashed #ffe1dc;
+    }
+
+    .ai-disclaimer {
+      margin: 0 0 10px;
+      padding: 8px 10px;
+      font-size: .85rem;
+      font-weight: 700;
+      color: #8a4b00;
+      background: #fff6e0;
+      border: 1px solid #ffe1a1;
+      border-radius: 10px;
+      line-height: 1.45;
+    }
+
+    .ai-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: .95rem;
+      color: #ffffff;
+      background: linear-gradient(135deg, #9b5de5, #4895ef);
+      border-radius: 12px;
+      box-shadow: 0 8px 18px rgba(72, 149, 239, .28);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .ai-btn:hover {
+      background: linear-gradient(135deg, #9b5de5, #4895ef);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(72, 149, 239, .36);
+    }
+
+    .ai-btn:disabled {
+      opacity: .6;
+      cursor: wait;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .ai-btn:focus-visible {
+      outline: 3px solid #4895ef;
+      outline-offset: 3px;
+    }
+
+    .ai-note {
+      margin: 8px 0 0;
+      color: #6a5f80;
+      font-size: .82rem;
+      line-height: 1.45;
+    }
+
+    .ai-output {
+      margin-top: 12px;
+    }
+
+    .ai-output:empty {
+      display: none;
+    }
+
+    .ai-loading {
+      margin: 0;
+      color: #6a5f80;
+      font-style: italic;
+    }
+
+    .ai-error {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fff0f0;
+      border: 1px solid #ffc9c9;
+      color: #a61b1b;
+      font-size: .9rem;
+      line-height: 1.45;
+    }
+
+    .ai-heading {
+      margin: 14px 0 8px;
+      font-size: .92rem;
+      font-weight: 800;
+      color: #3b3152;
+    }
+
+    .ai-heading:first-child {
+      margin-top: 0;
+    }
+
+    .ai-steps {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ai-step-title {
+      margin-bottom: 6px;
+      font-weight: 800;
+      color: #3b3152;
+    }
+
+    .ai-check {
+      margin: 8px 0 0;
+      color: #4a4163;
+      font-size: .88rem;
+      line-height: 1.45;
+    }
+
+    .ai-tests {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ai-test {
+      padding: 10px 12px;
+      border: 2px solid #e6ddff;
+      background: #faf7ff;
+      border-radius: 14px;
+    }
+
     /* ---- Smaller screens: stack into one column ---- */
     @media (max-width: 900px) {
       body {
@@ -1407,6 +1554,11 @@
     const input = document.getElementById("repo-link");
     const button = document.getElementById("analyze-btn");
     const result = document.getElementById("result");
+
+    // Optional AI helper endpoint: your Cloudflare Worker URL (see README).
+    // Leave it empty to show a friendly "not connected yet" note instead.
+    // Never put an API key here — the key lives in the Worker as a secret.
+    const AI_ENDPOINT = "";
 
     /* ---------- Helpers ---------- */
 
@@ -2716,6 +2868,61 @@
       return "Runs this command as written. If you're not sure what it does, check the README before pressing Enter.";
     }
 
+    /* ---------- Feature 15: "Check this before running" notes ---------- */
+
+    // Looks at one command and returns a short "check this before running" note,
+    // or null. These are heads-ups only — they never call a command good or bad.
+    function riskNoteForCommand(command) {
+      const cmd = cleanCommandForLookup(command);
+      const downloadRun = "This downloads a script from the internet and runs it straight away. Open the download link in a browser first and read what the script does.";
+
+      // Downloading something and feeding it straight to a shell or interpreter.
+      const hasDownload = /\b(curl|wget|fetch|iwr|irm|invoke-webrequest|invoke-restmethod)\b/i.test(cmd);
+      const pipedToInterpreter = /\|\s*(sudo\s+)?(sh|bash|zsh|ksh|dash|python3?|node|deno|bun|perl|ruby|php|iex|invoke-expression|powershell|pwsh)\b/i.test(cmd);
+      if (hasDownload && pipedToInterpreter) {
+        return downloadRun;
+      }
+      if (/^(eval|source|\.)\s+.*\b(curl|wget|iwr|irm)\b/i.test(cmd) ||
+          /\b(sh|bash|zsh|python3?|node)\s+[^\n]*[<(]\s*\$?\(\s*(curl|wget)\b/i.test(cmd) ||
+          /^(python3?|py|node|perl|ruby)\s+-[ce]\s+["'].*\b(curl|wget|iwr|irm)\b/i.test(cmd)) {
+        return downloadRun;
+      }
+      if (/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b/i.test(cmd) &&
+          /\b(iex|invoke-expression)\b/i.test(cmd)) {
+        return downloadRun;
+      }
+
+      // Running a script file that came with the repo.
+      if (/^(\.{1,2}[\\/][^\s]*\.(sh|bash|zsh|bat|cmd|ps1|command))\b/i.test(cmd) ||
+          /^(sh|bash|zsh|source|\.)\s+[^\s]*\.(sh|bash|zsh)\b/i.test(cmd) ||
+          /^(powershell|pwsh)\b.*-file\s+\S+\.ps1\b/i.test(cmd) ||
+          /^cmd(\.exe)?\s+\/c\s+[^\s]*\.(bat|cmd)\b/i.test(cmd)) {
+        return "This runs a script file from the repo. Open that script in a text editor and read what it does first.";
+      }
+
+      // Package installs that can run setup scripts from downloaded packages automatically.
+      if (/^(npm|pnpm|yarn|bun)\s+(install|i|ci|add)\b/i.test(cmd) ||
+          /^(yarn|pnpm)\s*$/i.test(cmd)) {
+        return "Installing packages can run setup scripts from the downloaded packages automatically. Read package.json (and the packages you are installing) or add --ignore-scripts to skip those scripts.";
+      }
+      if (/^(pip3?|pipx|uv\s+pip|python3?|py)\b.*\binstall\b.*(git\+|https?:\/\/|\.git\b)/i.test(cmd)) {
+        return "Installing a package straight from a link or git address can run its setup code automatically. Look at that package's setup file before installing it.";
+      }
+      if (/^(python3?|py|pip3?)\b.*\bsetup\.py\s+(install|develop)\b/i.test(cmd)) {
+        return "This runs the project's setup.py install script. Open setup.py and read what it does first.";
+      }
+      if (/^composer\s+(install|update)\b/i.test(cmd)) {
+        return "Composer can run scripts listed in composer.json automatically. Read the scripts section of composer.json first.";
+      }
+
+      // Commands that ask for extra permissions.
+      if (/\bsudo\b/i.test(command) || /^runas\b/i.test(cmd)) {
+        return "This asks for administrator rights on your computer. Make sure you know where the command came from and what it changes.";
+      }
+
+      return null;
+    }
+
     /* ---------- Copy-to-clipboard buttons ---------- */
 
     function fallbackCopyText(text) {
@@ -2772,7 +2979,12 @@
         return;
       }
 
+      const riskyCount = commands.filter(function (cmd) {
+        return riskNoteForCommand(cmd) !== null;
+      }).length;
+
       const steps = commands.map(function (cmd) {
+        const risk = riskNoteForCommand(cmd);
         return (
           '<li class="run-step">' +
             '<div class="run-command-row">' +
@@ -2780,15 +2992,163 @@
               '<button type="button" class="copy-btn" data-command="' + escapeHtml(cmd) + '">Copy</button>' +
             "</div>" +
             '<p class="run-explain">' + escapeHtml(explainCommand(cmd)) + "</p>" +
+            (risk ? '<p class="run-risk"><strong>Check this before running:</strong> ' + escapeHtml(risk) + "</p>" : "") +
           "</li>"
         );
       }).join("");
 
-      body.innerHTML =
-        '<p class="run-note">These steps were found in the README — double-check they\'re still up to date. Open a terminal (Command Prompt, PowerShell, or Terminal) inside the project folder and run them one at a time.</p>' +
-        '<ol class="run-steps">' + steps + "</ol>";
+      let note = "These steps were found in the README — double-check they're still up to date. Open a terminal (Command Prompt, PowerShell, or Terminal) inside the project folder and run them one at a time.";
+      if (riskyCount > 0) {
+        note += " <strong>" + riskyCount + (riskyCount === 1 ? " step has" : " steps have") +
+          " a “Check this before running” note below.</strong>";
+      }
+
+      body.innerHTML = '<p class="run-note">' + note + '</p><ol class="run-steps">' + steps + "</ol>";
 
       attachCopyButtons(body);
+    }
+
+    /* ---------- AI helper: "Explain how to run and test this repo" ---------- */
+
+    // Builds the small, public-only payload sent to the Cloudflare Worker.
+    function buildAiPayload(repo, items, commands, markdown) {
+      const files = (items || []).slice(0, 100).map(function (item) {
+        return {
+          name: String(item.name || "").slice(0, 120),
+          type: item.type === "dir" ? "dir" : "file"
+        };
+      });
+
+      return {
+        repo: {
+          full_name: String(repo.full_name || ""),
+          description: String(repo.description || "").slice(0, 1000),
+          language: String(repo.language || "").slice(0, 60),
+          license: repo.license && (repo.license.name || repo.license.spdx_id)
+            ? String(repo.license.name || repo.license.spdx_id).slice(0, 120)
+            : "",
+          stars: typeof repo.stargazers_count === "number" ? repo.stargazers_count : null,
+          open_issues: typeof repo.open_issues_count === "number" ? repo.open_issues_count : null,
+          pushed_at: String(repo.pushed_at || "").slice(0, 40),
+          default_branch: String(repo.default_branch || "").slice(0, 100)
+        },
+        files: files,
+        detected_commands: (commands || []).slice(0, 10).map(function (cmd) {
+          return String(cmd).slice(0, 500);
+        }),
+        readme_text: typeof markdown === "string" ? markdown.slice(0, 12000) : ""
+      };
+    }
+
+    // Shows the AI result. Everything from the AI is escaped text, never HTML.
+    function renderAiResult(result, output) {
+      const steps = result && Array.isArray(result.steps) ? result.steps : [];
+      const tests = result && Array.isArray(result.test_commands) ? result.test_commands : [];
+      const parts = [];
+
+      if (steps.length > 0) {
+        const items = steps.map(function (step) {
+          const title = step.title ? '<div class="ai-step-title">' + escapeHtml(step.title) + "</div>" : "";
+          const command = step.command
+            ? '<div class="run-command-row">' +
+                '<pre class="run-command"><code>' + escapeHtml(step.command) + "</code></pre>" +
+                '<button type="button" class="copy-btn" data-command="' + escapeHtml(step.command) + '">Copy</button>' +
+              "</div>"
+            : "";
+          const check = step.how_to_check
+            ? '<p class="ai-check"><strong>How to check:</strong> ' + escapeHtml(step.how_to_check) + "</p>"
+            : "";
+          return "<li>" + title + command + check + "</li>";
+        }).join("");
+        parts.push('<h5 class="ai-heading">Steps</h5><ol class="ai-steps">' + items + "</ol>");
+      }
+
+      if (tests.length > 0) {
+        const items = tests.map(function (test) {
+          const command = test.command
+            ? '<div class="run-command-row">' +
+                '<pre class="run-command"><code>' + escapeHtml(test.command) + "</code></pre>" +
+                '<button type="button" class="copy-btn" data-command="' + escapeHtml(test.command) + '">Copy</button>' +
+              "</div>"
+            : "";
+          const what = test.what_it_checks
+            ? '<p class="run-explain">' + escapeHtml(test.what_it_checks) + "</p>"
+            : "";
+          return '<li class="ai-test">' + command + what + "</li>";
+        }).join("");
+        parts.push('<h5 class="ai-heading">Test commands</h5><ul class="ai-tests">' + items + "</ul>");
+      }
+
+      if (parts.length === 0) {
+        parts.push('<p class="ai-error">The AI helper didn\'t return any steps or test commands. Please check the README instead.</p>');
+      } else {
+        parts.push('<p class="ai-note">AI-generated, may be wrong. Check the README before running anything.</p>');
+      }
+
+      output.innerHTML = parts.join("");
+      attachCopyButtons(output);
+    }
+
+    // Adds the AI button to the "How to run it" card. Failures stay inside this box.
+    function renderAiHelper(context, body) {
+      const box = document.createElement("div");
+      box.className = "ai-box";
+      box.innerHTML =
+        '<p class="ai-disclaimer">AI-generated, may be wrong. Check the README.</p>' +
+        '<button type="button" class="ai-btn">Explain how to run and test this repo</button>' +
+        '<p class="ai-note">The AI helper sends only public info about this repo (name, description, files, detected commands, and README text) to a Cloudflare Worker, which asks an AI service. No GitHub login or personal data is sent.</p>' +
+        '<div class="ai-output" aria-live="polite"></div>';
+      body.appendChild(box);
+
+      const aiButton = box.querySelector(".ai-btn");
+      const output = box.querySelector(".ai-output");
+
+      aiButton.addEventListener("click", async function () {
+        if (aiButton.disabled) {
+          return;
+        }
+        aiButton.disabled = true;
+        aiButton.textContent = "Asking the AI…";
+        output.innerHTML = '<p class="ai-loading">Asking the AI for steps… this can take a few seconds.</p>';
+
+        try {
+          if (!AI_ENDPOINT) {
+            throw new Error("The AI helper isn't connected yet. (The site owner needs to deploy the Cloudflare Worker and set AI_ENDPOINT — see the README.)");
+          }
+
+          const payload = buildAiPayload(context.repo, context.items, context.commands, context.markdown);
+
+          let response;
+          try {
+            response = await fetch(AI_ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+          } catch (error) {
+            throw new Error("Couldn't reach the AI helper. Check your internet connection and try again.");
+          }
+
+          let data = null;
+          try {
+            data = await response.json();
+          } catch (error) {
+            data = null;
+          }
+
+          if (!response.ok || !data || data.ok !== true || !data.result) {
+            throw new Error(data && data.error ? data.error : "The AI helper couldn't answer right now. Please try again.");
+          }
+
+          renderAiResult(data.result, output);
+        } catch (error) {
+          const message = error && error.message ? error.message : "The AI helper couldn't answer right now.";
+          output.innerHTML = '<p class="ai-error">' + escapeHtml(message) + " The rest of this page still works — use the README steps above.</p>";
+        } finally {
+          aiButton.disabled = false;
+          aiButton.textContent = "Explain how to run and test this repo";
+        }
+      });
     }
 
     /* ---------- Step C: requirements checklist (feature 11) ---------- */
@@ -3292,6 +3652,7 @@
         const commands = readmeLoaded ? extractCommands(markdown) : [];
         renderRequirements(items, commands, requirementsBody);
         renderRunInstructions(commands, readmeLoaded, runBody);
+        renderAiHelper({ repo: repo, items: items, commands: commands, markdown: markdown }, runBody);
         renderSecrets(items, markdown, secretsBody);
         showDifficultyBadge(commands, items, markdown);
 

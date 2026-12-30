@@ -1,0 +1,13 @@
+name = "repo-explainer-ai"
+main = "index.js"
+compatibility_date = "2026-12-30"
+
+# The Worker only answers requests whose Origin matches one of these
+# (comma-separated, scheme + host, no trailing slash).
+# Change this if you rename the repo or use a custom domain.
+[vars]
+ALLOWED_ORIGINS = "https://muh-tayseer.github.io"
+
+# Free OpenRouter model. If this model is retired, pick another model whose id
+# ends in ":free" from https://openrouter.ai/models?max_price=0 and paste it here.
+OPENROUTER_MODEL = "google/gemma-4-31b-it:free"

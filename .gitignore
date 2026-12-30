@@ -1,0 +1,19 @@
+# Local secret files — never commit these
+.env
+.env.*
+.dev.vars
+worker/.dev.vars
+*.key
+*.pem
+secrets.json
+
+# Node / Wrangler local files
+node_modules/
+.wrangler/
+worker/.wrangler/
+worker/node_modules/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
