@@ -680,6 +680,7 @@
       align-items: start;
       grid-template-areas:
         "summary card"
+        "run safety"
         "run requirements"
         "run accounts"
         "files folders"
@@ -689,6 +690,7 @@
 
     #result.has-results .repo-card { grid-area: card; }
     #result.has-results .repo-section[data-section="summary"] { grid-area: summary; }
+    #result.has-results .repo-section[data-section="safety"] { grid-area: safety; }
     #result.has-results .repo-section[data-section="run"] { grid-area: run; }
     #result.has-results .repo-section[data-section="requirements"] { grid-area: requirements; }
     #result.has-results .repo-section[data-section="secrets"] { grid-area: accounts; }
@@ -901,6 +903,13 @@
       --sec-soft: #fff0d9;
       --sec-ink: #a85b00;
       --sec-border: #ffe0b3;
+    }
+
+    .repo-section[data-section="safety"] {
+      --sec-accent: #4895ef;
+      --sec-soft: #e7f1ff;
+      --sec-ink: #1e5bb8;
+      --sec-border: #cfe3ff;
     }
 
     .repo-section[data-section="readme"] {
@@ -1331,6 +1340,7 @@
         grid-template-areas:
           "summary"
           "card"
+          "safety"
           "run"
           "requirements"
           "accounts"
@@ -1532,6 +1542,7 @@
       requirements: "🧰",
       run: "🚀",
       secrets: "🔐",
+      safety: "🛡️",
       readme: "📖"
     };
 
@@ -3133,6 +3144,63 @@
       body.innerHTML = parts.join("");
     }
 
+    /* ---------- Feature 14: safety heads-up (license, activity, open issues) ---------- */
+
+    // Shows facts to check and why they matter. It never says a repo is safe or dangerous.
+    function renderSafety(repo, body) {
+      const parts = [];
+
+      // License
+      const license = repo.license;
+      const hasLicense = !!(license && (license.name || license.spdx_id));
+      const isNoAssertion = hasLicense && String(license.spdx_id || "").toUpperCase() === "NOASSERTION";
+      let licenseValue, licenseNote;
+
+      if (!hasLicense) {
+        licenseValue = "No license found";
+        licenseNote = "With no license, you can still read the code, but you don't automatically get permission to reuse or share it.";
+      } else if (isNoAssertion) {
+        const customName = license.name && license.name.toLowerCase() !== "other" ? license.name : "Other / custom license";
+        licenseValue = customName;
+        licenseNote = "GitHub couldn't match this to a standard license, so open the repo's LICENSE file to see the actual terms.";
+      } else {
+        licenseValue = license.name || license.spdx_id;
+        licenseNote = "A license tells you what you're allowed to do with the code, like use, change, or share it.";
+      }
+
+      // Last updated (same date as the repo card: the last push)
+      const lastUpdated = formatDate(repo.pushed_at || repo.updated_at);
+      const updatedNote = "This is when someone last pushed changes: a recent date usually means the project is still being looked after, and an old one may mean fixes are harder to find.";
+
+      // Open issues
+      const openIssues = typeof repo.open_issues_count === "number"
+        ? repo.open_issues_count.toLocaleString()
+        : "Unknown";
+      const issuesNote = "These are problems or questions people raised that aren't closed yet (GitHub counts open pull requests here too), so read a few to see what kind they are.";
+
+      const rows = [
+        { label: "License", value: licenseValue, note: licenseNote },
+        { label: "Last updated", value: lastUpdated, note: updatedNote },
+        { label: "Open issues", value: openIssues, note: issuesNote }
+      ].map(function (row) {
+        return (
+          "<li>" +
+            '<div class="info-name">' + escapeHtml(row.label) + ": <strong>" +
+              escapeHtml(row.value) + "</strong></div>" +
+            '<p class="info-desc">' + escapeHtml(row.note) + "</p>" +
+          "</li>"
+        );
+      }).join("");
+
+      parts.push(
+        '<p class="run-note">No safety score here — this is not a "safe" or "dangerous" verdict. ' +
+        "It's just three facts worth checking before you run someone else's code, and why they matter.</p>"
+      );
+      parts.push('<ul class="info-list">' + rows + "</ul>");
+
+      body.innerHTML = parts.join("");
+    }
+
     /* ---------- Main action ---------- */
 
     async function analyze() {
@@ -3180,8 +3248,10 @@
         showRepoCard(repo);
 
         // Create every result area first so the order stays the same while
-        // things load. The summary goes first, then the card follows it.
+        // things load. The safety card and summary go first, then the repo card.
+        const safetyBody = addSection("safety", "Is this repo safe?", "Checking license and activity…", null, true);
         const summaryBody = addSection("summary", "What is this?", "Writing a summary…", null, true);
+        renderSafety(repo, safetyBody);
         const filesBody = addSection("files", "What's inside", "Loading file list…");
         const foldersBody = addSection("folders", "Folders explained", "Loading folder guide…");
         const keyFilesBody = addSection("keyfiles", "Key files", "Loading key files…");
