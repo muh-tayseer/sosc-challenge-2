@@ -8,6 +8,8 @@ compatibility_date = "2026-12-30"
 [vars]
 ALLOWED_ORIGINS = "https://muh-tayseer.github.io"
 
-# Free OpenRouter model. If this model is retired, pick another model whose id
-# ends in ":free" from https://openrouter.ai/models?max_price=0 and paste it here.
-OPENROUTER_MODEL = "~z-ai/glm-latest:free"
+# "openrouter/free" is OpenRouter's Free Models Router: it automatically picks
+# an available free model, so one busy free model does not block the helper.
+# You can also paste a specific free model id (ending in ":free") from
+# https://openrouter.ai/models?max_price=0 if you prefer.
+OPENROUTER_MODEL = "openrouter/free"

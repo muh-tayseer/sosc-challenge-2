@@ -75,7 +75,7 @@ browser (index.html)  →  Cloudflare Worker (keeps the key)  →  OpenRouter (f
    If PowerShell blocks `npm`, use `npm.cmd install -g wrangler`.
 4. **Check `worker/wrangler.toml`**:
    - `ALLOWED_ORIGINS` must be your site's origin (scheme + host, no trailing slash). It is set to `https://muh-tayseer.github.io` for the live GitHub Pages site. If you test locally and want the AI button to work there too, add `http://localhost:8000` separated by a comma.
-   - `OPENROUTER_MODEL` is a free model id ending in `:free`. Free models change over time; if this one is gone, pick another from <https://openrouter.ai/models?max_price=0> and paste its id.
+   - `OPENROUTER_MODEL` defaults to `openrouter/free`, OpenRouter's Free Models Router, which picks an available free model automatically. You can also paste a specific free model id (ending in `:free`) from <https://openrouter.ai/models?max_price=0>. Free models change over time and have rate limits.
 5. **Store the key as a secret** — from the project folder:
    ```bash
    cd worker
@@ -119,7 +119,7 @@ browser (index.html)  →  Cloudflare Worker (keeps the key)  →  OpenRouter (f
 - "Check this before running" notes use simple pattern matching, so they can miss unusual risky commands or flag harmless ones; always read the README.
 - The safety card is not a security audit. It only shows license, last push date, and open issues (GitHub's count includes open pull requests) and explains why each is worth checking.
 - The "Accounts and keys" section only shows setting **names** from example files like `.env.example`; it never displays values, and it does not read a real `.env` file.
-- The AI helper only works after you deploy the Worker and set `AI_ENDPOINT`. Free OpenRouter models can be busy, rate-limited, or retired, and AI answers can be wrong; the page labels them and the rest of the page works even if the AI call fails.
+- The AI helper only works after you deploy the Worker and set `AI_ENDPOINT`. Free OpenRouter models can be busy, rate-limited, or retired, and AI answers can be wrong; the page labels them and the rest of the page works even if the AI call fails. When OpenRouter returns an error (such as HTTP 429), the page shows what happened (for example a per-minute rate limit or the free daily allowance running out) using OpenRouter's reason, and `wrangler tail` logs the status, model, and reason.
 - Only public repository information is sent to the Worker and AI service. No GitHub login, email, or `.env` values are sent.
 
 ## Built with
