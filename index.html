@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Repo Explainer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     /* Simple, clean styling so the page is easy to read */
     * {
@@ -500,12 +503,876 @@
       border-top: 1px solid #e4e7eb;
       margin: 20px 0;
     }
+    /* ============================================================
+       Playful light theme + spread-out dashboard layout (Steps 1–7)
+       These rules come after the base styles on purpose, so they
+       refresh the look without removing any original feature.
+       ============================================================ */
+
+    body {
+      font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #2f2545;
+      background-color: #fffaf4;
+      background-image:
+        radial-gradient(circle at 8% 10%, rgba(255, 209, 102, .40) 0, transparent 30%),
+        radial-gradient(circle at 92% 8%, rgba(76, 201, 240, .30) 0, transparent 32%),
+        radial-gradient(circle at 88% 82%, rgba(241, 91, 181, .20) 0, transparent 30%),
+        radial-gradient(circle at 6% 86%, rgba(61, 220, 151, .25) 0, transparent 30%);
+      background-attachment: fixed;
+      padding: 40px 20px 72px;
+    }
+
+    main {
+      max-width: 1120px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-emoji {
+      display: inline-grid;
+      place-items: center;
+      width: 1.3em;
+      height: 1.3em;
+      font-size: .9em;
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 8px 22px rgba(155, 93, 229, .22);
+      transform: rotate(-6deg);
+      animation: logo-wiggle 4s ease-in-out infinite;
+    }
+
+    .title-text {
+      background: linear-gradient(90deg, #ff6b6b 0%, #f15bb5 30%, #9b5de5 58%, #4895ef 86%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    p.lead {
+      color: #6a5f80;
+      font-size: 1.08rem;
+      line-height: 1.55;
+      margin: 0 0 26px;
+      max-width: 660px;
+    }
+
+    /* ---- Search area ---- */
+    .search-box {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #ffffff;
+      border: 2px solid #f2e6ff;
+      border-radius: 22px;
+      padding: 10px;
+      max-width: 780px;
+      box-shadow: 0 14px 36px rgba(120, 80, 180, .12);
+      transition: box-shadow .2s ease, border-color .2s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: #ffc7dc;
+      box-shadow: 0 16px 40px rgba(241, 91, 181, .18);
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      border: none;
+      background: transparent;
+      padding: 12px 16px;
+      font: inherit;
+      font-size: 1rem;
+      color: inherit;
+      border-radius: 14px;
+    }
+
+    input[type="text"]::placeholder {
+      color: #a89cc0;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: transparent;
+    }
+
+    /* ---- Buttons: reset, then style each kind ---- */
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: none;
+      padding: 0;
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: transparent;
+    }
+
+    #analyze-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 26px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ff6b6b, #f15bb5 55%, #9b5de5);
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(241, 91, 181, .35);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    #analyze-btn:hover {
+      background: linear-gradient(135deg, #ff6b6b, #f15bb5 55%, #9b5de5);
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 12px 26px rgba(241, 91, 181, .42);
+    }
+
+    #analyze-btn:active {
+      transform: translateY(0) scale(.98);
+    }
+
+    #analyze-btn:disabled {
+      background: linear-gradient(135deg, #ffc4c4, #f7b7db 55%, #cdbdf5);
+      box-shadow: none;
+      cursor: wait;
+      transform: none;
+    }
+
+    #analyze-btn.is-loading::before {
+      content: "";
+      width: 15px;
+      height: 15px;
+      margin-right: 9px;
+      border: 2px solid rgba(255, 255, 255, .45);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ---- Result area: wide 2-column dashboard ---- */
+    #result {
+      margin-top: 28px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      word-break: break-word;
+    }
+
+    #result.has-results {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+      gap: 20px;
+      align-items: start;
+      grid-template-areas:
+        "summary card"
+        "run requirements"
+        "run accounts"
+        "files folders"
+        "keyfiles folders"
+        "readme readme";
+    }
+
+    #result.has-results .repo-card { grid-area: card; }
+    #result.has-results .repo-section[data-section="summary"] { grid-area: summary; }
+    #result.has-results .repo-section[data-section="run"] { grid-area: run; }
+    #result.has-results .repo-section[data-section="requirements"] { grid-area: requirements; }
+    #result.has-results .repo-section[data-section="secrets"] { grid-area: accounts; }
+    #result.has-results .repo-section[data-section="files"] { grid-area: files; }
+    #result.has-results .repo-section[data-section="folders"] { grid-area: folders; }
+    #result.has-results .repo-section[data-section="keyfiles"] { grid-area: keyfiles; }
+    #result.has-results .repo-section[data-section="readme"] { grid-area: readme; }
+
+    /* ---- Plain messages (errors, hints) ---- */
+    .message {
+      margin: 0;
+    }
+
+    #result .message {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      font-weight: 700;
+      line-height: 1.5;
+      background: #f4efff;
+      border: 2px solid #e3d5ff;
+      color: #4c3a7a;
+      box-shadow: 0 10px 26px rgba(120, 80, 180, .10);
+    }
+
+    #result .message::before {
+      content: "⏳";
+      font-size: 1.05rem;
+      line-height: 1.3;
+    }
+
+    #result .message.error {
+      background: #fff0f0;
+      border-color: #ffc9c9;
+      color: #a61b1b;
+    }
+
+    #result .message.error::before {
+      content: "⚠️";
+    }
+
+    /* ---- Cards ---- */
+    .repo-card,
+    .repo-section {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      border: 2px solid #f2ecff;
+      border-radius: 22px;
+      box-shadow: 0 12px 32px rgba(120, 80, 180, .10);
+      overflow: hidden;
+      animation: card-pop .32s ease both;
+    }
+
+    .repo-card {
+      position: relative;
+      padding: 22px 22px 20px;
+      border-color: #d8e7ff;
+      box-shadow: 0 12px 32px rgba(72, 149, 239, .14);
+    }
+
+    .repo-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 6px;
+      background: linear-gradient(90deg, #4cc9f0, #4895ef, #9b5de5);
+    }
+
+    .repo-card h2 {
+      margin: 2px 0 8px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      line-height: 1.3;
+    }
+
+    .repo-card h2 a {
+      color: #2f67d8;
+    }
+
+    .repo-card .description {
+      margin: 0 0 16px;
+      color: #5a5170;
+      line-height: 1.55;
+    }
+
+    .repo-card .description.missing {
+      color: #9a90ad;
+    }
+
+    .repo-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      border: none;
+      list-style: none;
+      font-size: .88rem;
+    }
+
+    .repo-stats li {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: #f3f7ff;
+      border: 1px solid #e1ecff;
+      color: #4a4463;
+    }
+
+    .repo-stats strong {
+      color: #2f67d8;
+    }
+
+    /* ---- Badges ---- */
+    .project-type {
+      display: inline-block;
+      margin: 12px 8px 0 0;
+      padding: 6px 13px;
+      font-size: .88rem;
+      font-weight: 700;
+      color: #2453b8;
+      background: #eaf2ff;
+      border: 1px solid #d3e2ff;
+      border-radius: 999px;
+    }
+
+    .project-type strong {
+      font-weight: 900;
+    }
+
+    .project-type.unknown,
+    .project-type.difficulty-unknown {
+      color: #6a5f80;
+      background: #f3f0f8;
+      border-color: #e7e0f2;
+    }
+
+    .project-type.difficulty-easy {
+      color: #137333;
+      background: #e3f9ec;
+      border-color: #bcecd0;
+    }
+
+    .project-type.difficulty-medium {
+      color: #9a5b00;
+      background: #fff3d6;
+      border-color: #ffe1a1;
+    }
+
+    .project-type.difficulty-hard {
+      color: #b42318;
+      background: #ffe8e6;
+      border-color: #ffc5c0;
+    }
+
+    /* ---- Colourful section cards ---- */
+    .repo-section {
+      display: flex;
+      flex-direction: column;
+      border-color: var(--sec-border, #f2ecff);
+      border-top: 6px solid var(--sec-accent, #9b5de5);
+    }
+
+    .repo-section[data-section="summary"] {
+      --sec-accent: #ffb703;
+      --sec-soft: #fff3cc;
+      --sec-ink: #8a5a00;
+      --sec-border: #ffe9a8;
+    }
+
+    .repo-section[data-section="run"] {
+      --sec-accent: #ff6b6b;
+      --sec-soft: #ffe8e4;
+      --sec-ink: #b8382f;
+      --sec-border: #ffd5cf;
+    }
+
+    .repo-section[data-section="requirements"] {
+      --sec-accent: #4cc9f0;
+      --sec-soft: #e2f7ff;
+      --sec-ink: #0b6e8a;
+      --sec-border: #c5eeff;
+    }
+
+    .repo-section[data-section="secrets"] {
+      --sec-accent: #f15bb5;
+      --sec-soft: #ffe4f4;
+      --sec-ink: #a61e75;
+      --sec-border: #ffd0ea;
+    }
+
+    .repo-section[data-section="files"] {
+      --sec-accent: #2ec4b6;
+      --sec-soft: #e0faf6;
+      --sec-ink: #0f766e;
+      --sec-border: #c3f2e9;
+    }
+
+    .repo-section[data-section="folders"] {
+      --sec-accent: #9b5de5;
+      --sec-soft: #f0e7ff;
+      --sec-ink: #6b3fc4;
+      --sec-border: #e0d0ff;
+    }
+
+    .repo-section[data-section="keyfiles"] {
+      --sec-accent: #ff9f1c;
+      --sec-soft: #fff0d9;
+      --sec-ink: #a85b00;
+      --sec-border: #ffe0b3;
+    }
+
+    .repo-section[data-section="readme"] {
+      --sec-accent: #14b8a6;
+      --sec-soft: #e0fbf7;
+      --sec-ink: #0b6e66;
+      --sec-border: #b8f0e8;
+    }
+
+    /* ---- Collapsible section header ---- */
+    .section-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px 12px;
+      text-align: left;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--sec-ink, #3a2f55);
+      border-radius: 16px 16px 0 0;
+      transition: background .15s ease;
+    }
+
+    .section-toggle:hover {
+      background: var(--sec-soft, #f7f2ff);
+    }
+
+    .section-toggle:focus-visible {
+      outline: 3px solid var(--sec-accent, #9b5de5);
+      outline-offset: -3px;
+    }
+
+    .repo-section.collapsed .section-toggle {
+      padding-bottom: 14px;
+    }
+
+    .section-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .section-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: var(--sec-soft, #f4edff);
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+
+    .section-chevron {
+      flex-shrink: 0;
+      font-size: 1rem;
+      color: var(--sec-accent, #7a6a9a);
+      transition: transform .25s ease;
+    }
+
+    .repo-section.collapsed .section-chevron {
+      transform: rotate(-90deg);
+    }
+
+    .section-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows .28s ease;
+    }
+
+    .section-body-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .repo-section.collapsed .section-body {
+      grid-template-rows: 0fr;
+    }
+
+    .section-content {
+      padding: 0 20px 18px;
+    }
+
+    /* ---- Content polish ---- */
+    .loading-note {
+      color: #8a7fa3;
+    }
+
+    .no-readme {
+      color: #857a9c;
+    }
+
+    .summary-text {
+      margin: 0;
+      color: #3b3152;
+      font-size: 1.04rem;
+      line-height: 1.65;
+    }
+
+    .summary-source {
+      color: #9387aa;
+      margin: 8px 0 0;
+      font-size: .82rem;
+    }
+
+    .file-summary {
+      color: #5f5675;
+    }
+
+    .file-list,
+    .info-list {
+      border: 1px solid #eee8f7;
+      border-radius: 14px;
+      background: #fdfcff;
+    }
+
+    .file-list li + li,
+    .info-list li + li {
+      border-top: 1px solid #f0ebf8;
+    }
+
+    .file-list a {
+      color: #3b3152;
+      border-radius: 10px;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .file-list a:hover {
+      background: #f6f1ff;
+      transform: translateX(3px);
+    }
+
+    .file-kind {
+      color: #9a90ad;
+    }
+
+    .info-list li {
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .info-list li:hover {
+      background: #fbf8ff;
+      transform: translateX(2px);
+    }
+
+    .info-name {
+      color: #3b3152;
+    }
+
+    .info-name a {
+      color: #3b3152;
+    }
+
+    .info-name a:hover {
+      color: #6b3fc4;
+    }
+
+    .info-desc {
+      color: #5f5675;
+    }
+
+    .info-desc code,
+    .key-name {
+      background: #f1ecff;
+      color: #5b3fa8;
+      border-radius: 6px;
+    }
+
+    .run-note {
+      color: #5f5675;
+    }
+
+    .run-step {
+      border: 2px solid #ffe1dc;
+      background: #fffaf9;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .run-command {
+      background: #2b2140;
+      color: #fff7ef;
+      border-radius: 12px;
+    }
+
+    .run-command code {
+      color: inherit;
+    }
+
+    .copy-btn {
+      padding: 7px 12px;
+      font-size: .8rem;
+      font-weight: 800;
+      color: #d94f4f;
+      background: #ffffff;
+      border: 2px solid #ffd0c9;
+      border-radius: 10px;
+      transition: transform .15s ease, background .15s ease;
+    }
+
+    .copy-btn:hover {
+      background: #fff0ee;
+      transform: translateY(-1px) scale(1.04);
+    }
+
+    .copy-btn:active {
+      transform: scale(.95);
+    }
+
+    .run-explain {
+      color: #4a4163;
+    }
+
+    /* ---- README markdown inside its pastel card ---- */
+    .readme-body {
+      color: #3b3152;
+      font-size: .98rem;
+      line-height: 1.65;
+    }
+
+    .readme-body h1,
+    .readme-body h2 {
+      border-bottom-color: #efe7fb;
+      color: #2f2545;
+    }
+
+    .readme-body h1,
+    .readme-body h2,
+    .readme-body h3,
+    .readme-body h4,
+    .readme-body h5,
+    .readme-body h6 {
+      color: #2f2545;
+    }
+
+    .readme-body a {
+      color: #3b6fe0;
+      font-weight: 600;
+    }
+
+    .readme-body code {
+      background: #f1ecff;
+      color: #5b3fa8;
+      border-radius: 6px;
+    }
+
+    .readme-body pre {
+      background: #2b2140;
+      color: #f9f5ff;
+      border-radius: 12px;
+    }
+
+    .readme-body pre code {
+      color: inherit;
+      background: transparent;
+    }
+
+    .readme-body blockquote {
+      border-left: 4px solid #b388ff;
+      background: #faf7ff;
+      color: #5f5675;
+      padding: 8px 14px;
+      border-radius: 0 10px 10px 0;
+    }
+
+    .readme-body th {
+      background: #f4efff;
+    }
+
+    .readme-body th,
+    .readme-body td {
+      border-color: #ece4f8;
+    }
+
+    .readme-body img {
+      border-radius: 10px;
+    }
+
+    /* ---- Loading animation ---- */
+    #result.is-loading {
+      display: block;
+    }
+
+    .loading-card {
+      padding: 22px;
+      text-align: center;
+      background: #ffffff;
+      border: 2px solid #f2e6ff;
+      border-radius: 22px;
+      box-shadow: 0 12px 32px rgba(120, 80, 180, .10);
+    }
+
+    .loader-dots {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .loader-dots span {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #f15bb5;
+      animation: dot-bounce 1s ease-in-out infinite;
+    }
+
+    .loader-dots span:nth-child(1) { background: #ff6b6b; }
+    .loader-dots span:nth-child(2) { background: #ffd166; animation-delay: .15s; }
+    .loader-dots span:nth-child(3) { background: #3ddc97; animation-delay: .3s; }
+
+    .loader-text {
+      margin: 0 0 14px;
+      font-weight: 800;
+      color: #6a5f80;
+    }
+
+    .loader-track {
+      max-width: 420px;
+      height: 8px;
+      margin: 0 auto;
+      border-radius: 999px;
+      background: #f4ecff;
+      overflow: hidden;
+    }
+
+    .loader-track span {
+      display: block;
+      width: 38%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff6b6b, #f15bb5, #9b5de5, #4895ef);
+      animation: track-slide 1.3s ease-in-out infinite;
+    }
+
+    .skeleton-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .skeleton-card {
+      height: 132px;
+      border-radius: 20px;
+      background: linear-gradient(90deg, #f6f0ff 25%, #ffffff 50%, #f6f0ff 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s linear infinite;
+    }
+
+    .skeleton-card.tall {
+      height: 190px;
+    }
+
+    /* ---- Celebration confetti ---- */
+    .confetti-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      top: -24px;
+      width: 10px;
+      height: 14px;
+      border-radius: 3px;
+      opacity: 0;
+      animation-name: confetti-fall;
+      animation-timing-function: cubic-bezier(.2, .7, .4, 1);
+      animation-fill-mode: forwards;
+    }
+
+    .confetti-piece.round {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* ---- Animations ---- */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes logo-wiggle {
+      0%, 100% { transform: rotate(-6deg); }
+      50% { transform: rotate(4deg) translateY(-2px); }
+    }
+
+    @keyframes card-pop {
+      from { opacity: 0; transform: translateY(8px) scale(.985); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @keyframes dot-bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: .55; }
+      40% { transform: translateY(-8px); opacity: 1; }
+    }
+
+    @keyframes track-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(360%); }
+    }
+
+    @keyframes shimmer {
+      to { background-position: -200% 0; }
+    }
+
+    @keyframes confetti-fall {
+      0% { opacity: 1; transform: translate3d(0, -12vh, 0) rotate(0deg); }
+      85% { opacity: 1; }
+      100% { opacity: 0; transform: translate3d(var(--dx, 0), 108vh, 0) rotate(var(--spin, 360deg)); }
+    }
+
+    /* ---- Smaller screens: stack into one column ---- */
+    @media (max-width: 900px) {
+      body {
+        padding: 24px 14px 56px;
+      }
+
+      #result.has-results {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "summary"
+          "card"
+          "run"
+          "requirements"
+          "accounts"
+          "files"
+          "folders"
+          "keyfiles"
+          "readme";
+        gap: 16px;
+      }
+
+      .skeleton-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #analyze-btn {
+        flex: 1 1 auto;
+      }
+    }
+
+    /* ---- Respect "reduce motion" ---- */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+
+      .confetti-layer {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>Repo Explainer</h1>
-    <p class="lead">Paste a GitHub repository link below and click Analyze.</p>
+    <h1>
+      <span class="title-emoji" aria-hidden="true">🔍</span>
+      <span class="title-text">Repo Explainer</span>
+    </h1>
+    <p class="lead">Paste a GitHub repo link and get a friendly tour — what it is, what's inside, and how to run it.</p>
 
     <div class="search-box">
       <input
@@ -545,6 +1412,7 @@
 
     // Show a plain message in the result box.
     function showMessage(text, isError) {
+      result.classList.remove("has-results", "is-loading");
       result.innerHTML =
         '<p class="message' + (isError ? " error" : "") + '">' +
         escapeHtml(text) +
@@ -637,7 +1505,7 @@
       const lastUpdated = formatDate(repo.pushed_at || repo.updated_at);
 
       result.innerHTML =
-        '<section class="repo-card">' +
+        '<section class="repo-card" data-section="card">' +
           '<h2><a href="' + escapeHtml(repo.html_url) + '" target="_blank" rel="noopener">' +
             escapeHtml(repo.full_name) +
           "</a></h2>" +
@@ -649,27 +1517,99 @@
           "</ul>" +
         "</section>";
 
-      result.classList.add("visible");
+      result.classList.remove("is-loading");
+      result.classList.add("visible", "has-results");
     }
 
     /* ---------- Step 3: fetch the README and show it nicely ---------- */
 
-    // Add a titled section. Returns the box where the content goes.
-    // By default it is added at the bottom; set prepend to true to put it first.
-    function addSection(title, loadingText, bodyClass, prepend) {
-      const section = document.createElement("section");
-      section.className = "repo-section" + (prepend ? " first" : "");
+    // A playful little icon for each section heading.
+    const SECTION_ICONS = {
+      summary: "✨",
+      files: "🗂️",
+      folders: "📁",
+      keyfiles: "🔑",
+      requirements: "🧰",
+      run: "🚀",
+      secrets: "🔐",
+      readme: "📖"
+    };
 
-      const heading = document.createElement("h3");
-      heading.textContent = title;
-      section.appendChild(heading);
+    let sectionCounter = 0;
+
+    // Add a collapsible, colour-coded section card. Returns the content box.
+    // By default it is added at the bottom; set prepend to true to put it first.
+    // The README section starts collapsed so long READMEs don't flood the page.
+    function addSection(key, title, loadingText, bodyClass, prepend, startCollapsed) {
+      const section = document.createElement("section");
+      section.className = "repo-section";
+      section.dataset.section = key;
+
+      const bodyId = "section-body-" + (++sectionCounter);
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "section-toggle";
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.setAttribute("aria-controls", bodyId);
+
+      const titleWrap = document.createElement("span");
+      titleWrap.className = "section-title";
+
+      const icon = document.createElement("span");
+      icon.className = "section-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = SECTION_ICONS[key] || "•";
+
+      const titleText = document.createElement("span");
+      titleText.className = "section-title-text";
+      titleText.textContent = title;
+
+      titleWrap.appendChild(icon);
+      titleWrap.appendChild(titleText);
+
+      const chevron = document.createElement("span");
+      chevron.className = "section-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.textContent = "▾";
+
+      toggle.appendChild(titleWrap);
+      toggle.appendChild(chevron);
+
+      const bodyOuter = document.createElement("div");
+      bodyOuter.className = "section-body";
+      bodyOuter.id = bodyId;
+
+      const bodyInner = document.createElement("div");
+      bodyInner.className = "section-body-inner";
 
       const body = document.createElement("div");
-      if (bodyClass) {
-        body.className = bodyClass;
-      }
+      body.className = "section-content" + (bodyClass ? " " + bodyClass : "");
       body.innerHTML = '<p class="loading-note">' + escapeHtml(loadingText) + "</p>";
-      section.appendChild(body);
+      bodyInner.appendChild(body);
+      bodyOuter.appendChild(bodyInner);
+
+      section.appendChild(toggle);
+      section.appendChild(bodyOuter);
+
+      function setCollapsed(collapsed) {
+        section.classList.toggle("collapsed", collapsed);
+        toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        bodyOuter.inert = collapsed;
+        if (collapsed) {
+          bodyOuter.setAttribute("aria-hidden", "true");
+        } else {
+          bodyOuter.removeAttribute("aria-hidden");
+        }
+      }
+
+      toggle.addEventListener("click", function () {
+        setCollapsed(!section.classList.contains("collapsed"));
+      });
+
+      if (startCollapsed === true || key === "readme") {
+        setCollapsed(true);
+      }
 
       if (prepend) {
         result.insertBefore(section, result.firstChild);
@@ -677,6 +1617,88 @@
         result.appendChild(section);
       }
       return body;
+    }
+
+    /* ---------- Loading animation (Step 6) ---------- */
+
+    const LOADING_MESSAGES = [
+      "Knocking on GitHub's door…",
+      "Reading the files…",
+      "Sniffing out setup steps…",
+      "Checking for keys and tools…",
+      "Writing your guide…"
+    ];
+
+    let loaderTimer = null;
+
+    function showLoading() {
+      result.classList.remove("has-results");
+      result.classList.add("visible", "is-loading");
+
+      result.innerHTML =
+        '<div class="loading-card" role="status" aria-live="polite">' +
+          '<div class="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>' +
+          '<p class="loader-text">' + escapeHtml(LOADING_MESSAGES[0]) + "</p>" +
+          '<div class="loader-track" aria-hidden="true"><span></span></div>' +
+        "</div>" +
+        '<div class="skeleton-grid" aria-hidden="true">' +
+          '<div class="skeleton-card tall"></div>' +
+          '<div class="skeleton-card"></div>' +
+          '<div class="skeleton-card"></div>' +
+          '<div class="skeleton-card"></div>' +
+        "</div>";
+
+      const textEl = result.querySelector(".loader-text");
+      let index = 0;
+
+      if (loaderTimer) {
+        clearInterval(loaderTimer);
+      }
+      loaderTimer = setInterval(function () {
+        index = (index + 1) % LOADING_MESSAGES.length;
+        if (textEl) {
+          textEl.textContent = LOADING_MESSAGES[index];
+        }
+      }, 1500);
+    }
+
+    function hideLoading() {
+      if (loaderTimer) {
+        clearInterval(loaderTimer);
+        loaderTimer = null;
+      }
+      result.classList.remove("is-loading");
+    }
+
+    /* ---------- Celebration confetti (Step 7) ---------- */
+
+    function celebrate() {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+
+      const layer = document.createElement("div");
+      layer.className = "confetti-layer";
+      layer.setAttribute("aria-hidden", "true");
+
+      const colors = ["#ff6b6b", "#ffd166", "#3ddc97", "#4cc9f0", "#b388ff", "#f15bb5", "#ff9f1c"];
+
+      for (let i = 0; i < 26; i++) {
+        const piece = document.createElement("span");
+        piece.className = "confetti-piece" + (i % 3 === 0 ? " round" : "");
+        piece.style.left = (10 + Math.random() * 80) + "%";
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+        piece.style.setProperty("--spin", (Math.random() * 720 - 360) + "deg");
+        piece.style.animationDelay = (Math.random() * 0.25) + "s";
+        piece.style.animationDuration = (1.1 + Math.random() * 0.6) + "s";
+        layer.appendChild(piece);
+      }
+
+      document.body.appendChild(layer);
+      setTimeout(function () {
+        layer.remove();
+      }, 2300);
     }
 
     // READMEs often use shortcuts like "docs/logo.png" or "CONTRIBUTING.md".
@@ -2114,6 +3136,10 @@
     /* ---------- Main action ---------- */
 
     async function analyze() {
+      if (button.disabled) {
+        return; // one analysis at a time
+      }
+
       const link = input.value.trim();
 
       if (link === "") {
@@ -2131,8 +3157,9 @@
       }
 
       button.disabled = true;
+      button.classList.add("is-loading");
       button.textContent = "Analyzing…";
-      showMessage("Loading repo info…", false);
+      showLoading();
 
       const apiUrl =
         "https://api.github.com/repos/" +
@@ -2154,14 +3181,14 @@
 
         // Create every result area first so the order stays the same while
         // things load. The summary goes first, then the card follows it.
-        const summaryBody = addSection("What is this?", "Writing a summary…", null, true);
-        const filesBody = addSection("What's inside", "Loading file list…");
-        const foldersBody = addSection("Folders explained", "Loading folder guide…");
-        const keyFilesBody = addSection("Key files", "Loading key files…");
-        const requirementsBody = addSection("Before you start", "Checking what you need…");
-        const runBody = addSection("How to run it", "Looking for setup steps in the README…");
-        const secretsBody = addSection("Accounts and keys", "Checking for secret settings…");
-        const readmeBody = addSection("README", "Loading README…", "readme-body");
+        const summaryBody = addSection("summary", "What is this?", "Writing a summary…", null, true);
+        const filesBody = addSection("files", "What's inside", "Loading file list…");
+        const foldersBody = addSection("folders", "Folders explained", "Loading folder guide…");
+        const keyFilesBody = addSection("keyfiles", "Key files", "Loading key files…");
+        const requirementsBody = addSection("requirements", "Before you start", "Checking what you need…");
+        const runBody = addSection("run", "How to run it", "Looking for setup steps in the README…");
+        const secretsBody = addSection("secrets", "Accounts and keys", "Checking for secret settings…");
+        const readmeBody = addSection("readme", "README", "Loading README…", "readme-body");
 
         // Load the file list and the README at the same time.
         const contentsPromise = loadContents(parsed.owner, parsed.repo, filesBody).then(function (items) {
@@ -2197,8 +3224,13 @@
         renderRunInstructions(commands, readmeLoaded, runBody);
         renderSecrets(items, markdown, secretsBody);
         showDifficultyBadge(commands, items, markdown);
+
+        // A tiny celebration when everything has loaded.
+        celebrate();
       } finally {
+        hideLoading();
         button.disabled = false;
+        button.classList.remove("is-loading");
         button.textContent = "Analyze";
       }
     }
