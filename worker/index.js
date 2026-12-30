@@ -26,7 +26,8 @@ const SYSTEM_PROMPT = [
   "If the information is missing or unclear, say so briefly instead of inventing steps.",
   "Reply with ONLY a JSON object (no markdown, no code fences) in exactly this shape:",
   '{"steps":[{"title":"short step name","command":"command to type, or empty string if none","how_to_check":"one sentence on how a beginner can tell the step worked"}],"test_commands":[{"command":"command that runs tests or checks the project","what_it_checks":"one sentence"}]}',
-  "Rules: 2 to 8 steps; 0 to 5 test commands; one command per field (no multi-line scripts); keep every text field under 300 characters; base everything on the repository data provided."
+  "Rules: 2 to 6 steps; 0 to 4 test commands; one command per field (no multi-line scripts); keep every text field under 250 characters; base everything on the repository data provided.",
+  "Keep the whole reply short so it fits in one message, and output nothing except the JSON object."
 ].join("\n");
 
 function getAllowedOrigins(env) {
@@ -210,40 +211,221 @@ function describeUpstreamError(status, detail, model) {
   return "OpenRouter returned an error (HTTP " + status + reason + "). Please try again later.";
 }
 
-function parseModelContent(content) {
-  let text = String(content || "").trim();
-  text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    const first = text.indexOf("{");
-    const last = text.lastIndexOf("}");
-    if (first !== -1 && last > first) {
-      try {
-        return JSON.parse(text.slice(first, last + 1));
-      } catch (innerError) {
-        return null;
+// Some models reply with content split into parts instead of one string.
+function contentToText(content) {
+  if (typeof content === "string") {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content.map(function (part) {
+      if (typeof part === "string") {
+        return part;
       }
-    }
-    return null;
+      return part && typeof part.text === "string" ? part.text : "";
+    }).join("");
+  }
+  if (content && typeof content === "object" && typeof content.text === "string") {
+    return content.text;
+  }
+  return "";
+}
+
+function hasResultShape(value) {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.some(function (item) { return item && typeof item === "object"; });
+  }
+  return Array.isArray(value.steps) || Array.isArray(value.test_commands);
+}
+
+function tryParseJson(text) {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch (error) {
+    return { ok: false, value: null };
   }
 }
 
+// Finds balanced {...} blocks in text (one per possible starting "{"), skipping
+// anything inside quoted strings. Handles replies like "Here you go: {...}".
+function extractJsonObjects(text) {
+  const blocks = [];
+  for (let start = 0; start < text.length; start++) {
+    if (text[start] !== "{") {
+      continue;
+    }
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === "{") {
+        depth++;
+      } else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    blocks.push(end === -1 ? text.slice(start) : text.slice(start, end + 1));
+  }
+  return blocks;
+}
+
+// Returns the open brackets still unclosed at the end of a complete (non-string)
+// prefix, or null if the prefix ends inside a string or is malformed.
+function openBracketsAtEnd(text) {
+  const stack = [];
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{" || ch === "[") {
+      stack.push(ch);
+    } else if (ch === "}" || ch === "]") {
+      const open = stack.pop();
+      if ((ch === "}" && open !== "{") || (ch === "]" && open !== "[")) {
+        return null;
+      }
+    }
+  }
+  return inString || escaped ? null : stack;
+}
+
+// If a reply was cut off (for example by the token limit), cut it back to the
+// last complete value and close the open brackets so the valid part survives.
+function repairTruncatedJson(text) {
+  const limit = Math.min(text.length, 12000);
+  for (let end = limit; end > 0; end--) {
+    const ch = text[end - 1];
+    if (ch !== "}" && ch !== "]" && ch !== '"' && !/[0-9el]/.test(ch)) {
+      continue;
+    }
+    const prefix = text.slice(0, end).replace(/[\s,]+$/, "");
+    const last = prefix[prefix.length - 1];
+    if (!last || last === ":" || last === "{" || last === "[" || last === ",") {
+      continue;
+    }
+    const stack = openBracketsAtEnd(prefix);
+    if (!stack) {
+      continue;
+    }
+    let suffix = "";
+    for (let i = stack.length - 1; i >= 0; i--) {
+      suffix += stack[i] === "{" ? "}" : "]";
+    }
+    const parsed = tryParseJson(prefix + suffix);
+    if (parsed.ok && hasResultShape(parsed.value)) {
+      return parsed.value;
+    }
+  }
+  return null;
+}
+
+function parseModelContent(content) {
+  let text = contentToText(content).trim();
+  if (!text) {
+    return null;
+  }
+
+  // Strip markdown code fences wherever they wrap the reply.
+  text = text
+    .replace(/^```[A-Za-z0-9_-]*\s*/, "")
+    .replace(/\s*```\s*$/, "")
+    .trim();
+
+  const direct = tryParseJson(text);
+  if (direct.ok) {
+    if (hasResultShape(direct.value)) {
+      return direct.value;
+    }
+  }
+
+  const blocks = extractJsonObjects(text);
+
+  // Prefer a block that looks like our result shape (this also skips any braces
+  // that appeared in a model's "thinking" text before the real JSON).
+  for (let i = 0; i < blocks.length; i++) {
+    const parsed = tryParseJson(blocks[i]);
+    if (parsed.ok && hasResultShape(parsed.value)) {
+      return parsed.value;
+    }
+  }
+
+  // Last resort: a reply that was cut off part-way through.
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const repaired = repairTruncatedJson(blocks[i]);
+    if (repaired) {
+      return repaired;
+    }
+  }
+
+  return null;
+}
+
+function cleanCommand(value) {
+  let text = cleanText(value, 420);
+  text = text.replace(/^```[A-Za-z0-9_-]*\s*/, "").replace(/\s*```$/, "").trim();
+  const wrapped = text.match(/^`([^`]+)`$/);
+  if (wrapped) {
+    text = wrapped[1].trim();
+  }
+  return text.slice(0, 400);
+}
+
 function sanitizeResult(parsed) {
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (Array.isArray(parsed)) {
+    parsed = { steps: parsed };
+  }
+  if (!parsed || typeof parsed !== "object") {
     return null;
   }
 
   const steps = [];
   if (Array.isArray(parsed.steps)) {
     parsed.steps.slice(0, 10).forEach(function (step) {
+      if (typeof step === "string") {
+        const command = cleanCommand(step);
+        if (command) {
+          steps.push({ title: "", command: command, how_to_check: "" });
+        }
+        return;
+      }
       if (!step || typeof step !== "object") {
         return;
       }
       const cleaned = {
         title: cleanText(step.title, 140),
-        command: cleanText(step.command, 400),
+        command: cleanCommand(step.command),
         how_to_check: cleanText(step.how_to_check, 400)
       };
       if (cleaned.title || cleaned.command || cleaned.how_to_check) {
@@ -255,11 +437,18 @@ function sanitizeResult(parsed) {
   const testCommands = [];
   if (Array.isArray(parsed.test_commands)) {
     parsed.test_commands.slice(0, 8).forEach(function (test) {
+      if (typeof test === "string") {
+        const command = cleanCommand(test);
+        if (command) {
+          testCommands.push({ command: command, what_it_checks: "" });
+        }
+        return;
+      }
       if (!test || typeof test !== "object") {
         return;
       }
       const cleaned = {
-        command: cleanText(test.command, 400),
+        command: cleanCommand(test.command),
         what_it_checks: cleanText(test.what_it_checks, 400)
       };
       if (cleaned.command) {
@@ -273,6 +462,14 @@ function sanitizeResult(parsed) {
   }
 
   return { steps: steps, test_commands: testCommands };
+}
+
+function redactSecrets(text, env) {
+  let safe = String(text || "").replace(/sk-or-[A-Za-z0-9_-]+/g, "[hidden]").replace(/Bearer\s+\S+/gi, "Bearer [hidden]");
+  if (env && env.OPENROUTER_API_KEY) {
+    safe = safe.split(env.OPENROUTER_API_KEY).join("[hidden]");
+  }
+  return safe;
 }
 
 export default {
@@ -357,7 +554,7 @@ export default {
             { role: "user", content: userMessage }
           ],
           temperature: 0.2,
-          max_tokens: 1400
+          max_tokens: 3000
         })
       });
     } catch (error) {
@@ -385,22 +582,46 @@ export default {
     try {
       completion = await upstream.json();
     } catch (error) {
+      console.error("OpenRouter reply was not valid JSON");
       return jsonResponse(502, { ok: false, error: "The AI helper gave an unexpected answer. Please try again." }, origin);
     }
 
-    const content = completion &&
-      completion.choices &&
-      completion.choices[0] &&
-      completion.choices[0].message
-      ? completion.choices[0].message.content
-      : "";
+    // OpenRouter can return HTTP 200 with an error object when a provider fails.
+    if (completion && completion.error) {
+      const err = completion.error;
+      const rawDetail = typeof err === "string" ? err : (typeof err.message === "string" ? err.message : "");
+      const detail = redactSecrets(cleanText(rawDetail, 200), env);
+      console.error("OpenRouter error in response body: " + JSON.stringify({ model: model, detail: detail }));
+      return jsonResponse(502, {
+        ok: false,
+        error: "OpenRouter returned an error" + (detail ? " — OpenRouter said: " + detail : "") + "."
+      }, origin);
+    }
 
-    const result = sanitizeResult(parseModelContent(content));
+    const choice = completion && completion.choices && completion.choices[0] ? completion.choices[0] : null;
+    const message = choice && choice.message ? choice.message : null;
+    const replyText = contentToText(message ? message.content : "");
+    const result = sanitizeResult(parseModelContent(replyText));
+
     if (!result) {
-      console.error("Model reply was not in the expected JSON shape");
+      const finishReason = choice && choice.finish_reason ? choice.finish_reason : null;
+      const preview = redactSecrets(replyText.replace(/\s+/g, " ").slice(0, 300), env);
+      console.error("Model reply was not in the expected JSON shape: " + JSON.stringify({
+        requested_model: model,
+        selected_model: completion && typeof completion.model === "string" ? completion.model : null,
+        finish_reason: finishReason,
+        content_length: replyText.length,
+        has_reasoning: !!(message && (message.reasoning || message.reasoning_content)),
+        content_preview: preview
+      }));
       return jsonResponse(502, { ok: false, error: "The AI helper gave an unexpected answer. Please try again." }, origin);
     }
 
+    console.log("OpenRouter reply OK: " + JSON.stringify({
+      selected_model: completion && typeof completion.model === "string" ? completion.model : model,
+      steps: result.steps.length,
+      tests: result.test_commands.length
+    }));
     return jsonResponse(200, { ok: true, result: result }, origin);
   }
 };
