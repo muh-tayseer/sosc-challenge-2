@@ -30,7 +30,7 @@ Repo Explainer turns a public GitHub repo link into a friendly, plain-English to
 - **"Check this before running" notes** — flags steps worth a second look, such as commands that download and run an install script straight away (`curl … | sh`), run a script file from the repo, package installs that can run setup scripts automatically, or commands that ask for admin rights. Every note tells you what to check first; none of them calls a command safe or dangerous.
 - **Before you start** — a checklist of tools you need first (Node.js, Python 3, Git, Docker, etc.), with a check command and a download link.
 - **Accounts and keys** — watches for `.env.example` files and README mentions of API keys or sign-ups; lists the setting names you'll need to provide (never their values).
-- **AI helper (optional)** — a button **"Explain how to run and test this repo"** that asks an AI for numbered steps, how to check each one, and test commands. It is always labelled **"AI-generated, may be wrong. Check the README."** If the AI is not set up or fails, only that small box shows an error and the rest of the page still works.
+- **AI helper (optional)** — a button **"Explain how to run and test this repo"** that asks an AI for numbered steps, how to check each one, and test commands. It is always labelled **"AI-generated, may be wrong. Check the README."** It sends only public repo info to a Cloudflare Worker, which asks OpenRouter's free-model router (`openrouter/free`) and keeps the answer in a safe steps/tests format. If the AI is not set up, busy, rate-limited, or replies in a strange format, only that small box shows a plain-English error and the rest of the page still works.
 
 ### Always
 - **Friendly errors** — bad links, missing/private repos, GitHub rate limits, and offline problems all show plain messages.
@@ -72,10 +72,10 @@ browser (index.html)  →  Cloudflare Worker (keeps the key)  →  OpenRouter (f
    npm install -g wrangler
    wrangler login
    ```
-   If PowerShell blocks `npm`, use `npm.cmd install -g wrangler`.
+   If PowerShell blocks `npm`, use `npm.cmd install -g wrangler`. If it blocks `wrangler` too, use `wrangler.cmd` (for example `wrangler.cmd login`, `wrangler.cmd secret put OPENROUTER_API_KEY`, `wrangler.cmd deploy`).
 4. **Check `worker/wrangler.toml`**:
    - `ALLOWED_ORIGINS` must be your site's origin (scheme + host, no trailing slash). It is set to `https://muh-tayseer.github.io` for the live GitHub Pages site. If you test locally and want the AI button to work there too, add `http://localhost:8000` separated by a comma.
-   - `OPENROUTER_MODEL` defaults to `openrouter/free`, OpenRouter's Free Models Router, which picks an available free model automatically. You can also paste a specific free model id (ending in `:free`) from <https://openrouter.ai/models?max_price=0>. Free models change over time and have rate limits.
+   - `OPENROUTER_MODEL` defaults to `openrouter/free`, OpenRouter's Free Models Router, which picks an available free model automatically. You can also paste a specific free model id (ending in `:free`) from <https://openrouter.ai/models?max_price=0>. Free models change over time and have rate limits; the Worker requests up to 3000 output tokens so a longer answer is not cut off.
 5. **Store the key as a secret** — from the project folder:
    ```bash
    cd worker
@@ -89,17 +89,19 @@ browser (index.html)  →  Cloudflare Worker (keeps the key)  →  OpenRouter (f
    Copy the `https://….workers.dev` URL that Wrangler prints.
 7. **Connect the page** — open `index.html` and find:
    ```js
-   const AI_ENDPOINT = "";
+   const AI_ENDPOINT = "https://repo-explainer-ai.muh-tayseer.workers.dev";
    ```
-   Paste your Worker URL between the quotes, e.g. `const AI_ENDPOINT = "https://repo-explainer-ai.your-name.workers.dev/";`. Only the Worker URL goes in `index.html` — never the API key.
-8. **Use it** — analyze a repo and click **"Explain how to run and test this repo"**. If you leave `AI_ENDPOINT` empty, the button still appears and shows a friendly "not connected yet" message.
+   The copy in this repo is already connected to the live site's Worker. If you deployed your own Worker, replace the URL with yours, e.g. `const AI_ENDPOINT = "https://repo-explainer-ai.your-name.workers.dev";`. Only the Worker URL goes in `index.html` — never the API key. If you leave `AI_ENDPOINT` empty, the button still appears and shows a friendly "not connected yet" message.
+8. **Use it** — analyze a repo and click **"Explain how to run and test this repo"**. On success you get numbered steps with "How to check" lines and test commands. If OpenRouter is busy or rate-limited, the box shows the real reason (for example, a per-minute limit or the free daily allowance running out).
 
 **What the Worker does to protect your key and the page**
 - Answers only `POST` requests whose `Origin` matches `ALLOWED_ORIGINS` (CORS headers are only sent back to those origins).
 - Rejects request bodies over 32 KB and README text over 16,000 characters, and ignores unknown fields.
 - Accepts only one kind of prompt: the page sends public repo info (name, description, language, license, stars, open issues, last push, top-level file names, detected commands, README text). The Worker builds the system prompt itself; callers cannot send their own instructions.
 - Marks the repo data and README text as untrusted data in the prompt and tells the model not to follow instructions found inside it.
+- Cleans the model's reply into the expected steps/tests JSON: it finds the JSON even if it is wrapped in thinking text or code fences, keeps complete steps if a reply was cut off by the token limit, and accepts small format variations. Anything missing or malformed is dropped, and a reply with no usable steps becomes a friendly error.
 - Returns plain JSON; the page renders every AI answer as escaped text (never HTML).
+- Never puts the API key in the response or logs: if an OpenRouter error ever mentions a key-like token, it is replaced with `[hidden]` before being logged or shown.
 
 ## Files in this project
 
@@ -119,7 +121,8 @@ browser (index.html)  →  Cloudflare Worker (keeps the key)  →  OpenRouter (f
 - "Check this before running" notes use simple pattern matching, so they can miss unusual risky commands or flag harmless ones; always read the README.
 - The safety card is not a security audit. It only shows license, last push date, and open issues (GitHub's count includes open pull requests) and explains why each is worth checking.
 - The "Accounts and keys" section only shows setting **names** from example files like `.env.example`; it never displays values, and it does not read a real `.env` file.
-- The AI helper only works after you deploy the Worker and set `AI_ENDPOINT`. Free OpenRouter models can be busy, rate-limited, or retired, and AI answers can be wrong; the page labels them and the rest of the page works even if the AI call fails. When OpenRouter returns an error (such as HTTP 429), the page shows what happened (for example a per-minute rate limit or the free daily allowance running out) using OpenRouter's reason, and `wrangler tail` logs the status, model, and reason.
+- The AI helper only works after you deploy the Worker and set `AI_ENDPOINT`. Free OpenRouter models can be busy, slow, rate-limited, or retired, and AI answers can be wrong; the page labels them and the rest of the page works even if the AI call fails. `openrouter/free` can route to a different free model each time, so answer style and speed vary.
+- When OpenRouter returns an error (such as HTTP 429), the page shows what happened (for example a per-minute rate limit or the free daily allowance running out) using OpenRouter's reason. `wrangler tail repo-explainer-ai` logs the status, requested model, and reason, and on a successful call logs which free model answered. If a reply cannot be turned into steps, the log also shows the finish reason and a short preview of the reply (with secret-like text hidden) to help diagnose it.
 - Only public repository information is sent to the Worker and AI service. No GitHub login, email, or `.env` values are sent.
 
 ## Built with
