@@ -519,11 +519,11 @@
         radial-gradient(circle at 88% 82%, rgba(241, 91, 181, .20) 0, transparent 30%),
         radial-gradient(circle at 6% 86%, rgba(61, 220, 151, .25) 0, transparent 30%);
       background-attachment: fixed;
-      padding: 40px 20px 72px;
+      padding: 32px clamp(16px, 2.5vw, 36px) 60px;
     }
 
     main {
-      max-width: 1120px;
+      max-width: 1440px;
     }
 
     h1 {
@@ -562,7 +562,7 @@
       font-size: 1.08rem;
       line-height: 1.55;
       margin: 0 0 26px;
-      max-width: 660px;
+      max-width: 760px;
     }
 
     /* ---- Search area ---- */
@@ -574,7 +574,7 @@
       border: 2px solid #f2e6ff;
       border-radius: 22px;
       padding: 10px;
-      max-width: 780px;
+      max-width: 980px;
       box-shadow: 0 14px 36px rgba(120, 80, 180, .12);
       transition: box-shadow .2s ease, border-color .2s ease;
     }
@@ -663,7 +663,7 @@
       flex-shrink: 0;
     }
 
-    /* ---- Result area: wide 2-column dashboard ---- */
+    /* ---- Result area: two tight card columns (no gaps next to tall cards) ---- */
     #result {
       margin-top: 28px;
       padding: 0;
@@ -674,30 +674,44 @@
     }
 
     #result.has-results {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-      gap: 20px;
-      align-items: start;
-      grid-template-areas:
-        "summary card"
-        "run safety"
-        "run requirements"
-        "run accounts"
-        "files folders"
-        "keyfiles folders"
-        "readme readme";
+      display: block;
     }
 
-    #result.has-results .repo-card { grid-area: card; }
-    #result.has-results .repo-section[data-section="summary"] { grid-area: summary; }
-    #result.has-results .repo-section[data-section="safety"] { grid-area: safety; }
-    #result.has-results .repo-section[data-section="run"] { grid-area: run; }
-    #result.has-results .repo-section[data-section="requirements"] { grid-area: requirements; }
-    #result.has-results .repo-section[data-section="secrets"] { grid-area: accounts; }
-    #result.has-results .repo-section[data-section="files"] { grid-area: files; }
-    #result.has-results .repo-section[data-section="folders"] { grid-area: folders; }
-    #result.has-results .repo-section[data-section="keyfiles"] { grid-area: keyfiles; }
-    #result.has-results .repo-section[data-section="readme"] { grid-area: readme; }
+    /* Each column stacks its own cards tightly, so a short card never leaves
+       an empty gap beside a taller card in the other column. */
+    .result-cols {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .result-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .result-col-left {
+      flex: 1.25 1 0;
+    }
+
+    .result-col-right {
+      flex: 0.95 1 0;
+    }
+
+    /* Visual order inside the columns, and the stacking order on phones. */
+    #result.has-results [data-section="summary"] { order: 1; }
+    #result.has-results [data-section="card"] { order: 2; }
+    #result.has-results [data-section="safety"] { order: 3; }
+    #result.has-results [data-section="run"] { order: 4; }
+    #result.has-results [data-section="requirements"] { order: 5; }
+    #result.has-results [data-section="secrets"] { order: 6; }
+    #result.has-results [data-section="files"] { order: 7; }
+    #result.has-results [data-section="folders"] { order: 8; }
+    #result.has-results [data-section="keyfiles"] { order: 9; }
+    #result.has-results [data-section="readme"] { order: 10; }
 
     /* ---- Plain messages (errors, hints) ---- */
     .message {
@@ -1482,20 +1496,21 @@
         padding: 24px 14px 56px;
       }
 
+      /* Unwrap the two desktop columns so every card becomes a direct item
+         of one vertical stack, in the 1–10 order set above. */
       #result.has-results {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas:
-          "summary"
-          "card"
-          "safety"
-          "run"
-          "requirements"
-          "accounts"
-          "files"
-          "folders"
-          "keyfiles"
-          "readme";
+        display: flex;
+        flex-direction: column;
         gap: 16px;
+      }
+
+      .result-cols,
+      .result-col {
+        display: contents;
+      }
+
+      .result-cols {
+        margin-bottom: 0;
       }
 
       .skeleton-grid {
@@ -1698,6 +1713,19 @@
       readme: "📖"
     };
 
+    // Which desktop column each card goes in. The README spans the full width below.
+    const SECTION_COLUMNS = {
+      summary: "left",
+      run: "left",
+      files: "left",
+      keyfiles: "left",
+      safety: "right",
+      requirements: "right",
+      secrets: "right",
+      folders: "right",
+      readme: "full"
+    };
+
     let sectionCounter = 0;
 
     // Add a collapsible, colour-coded section card. Returns the content box.
@@ -1774,7 +1802,18 @@
         setCollapsed(true);
       }
 
-      if (prepend) {
+      const columnName = SECTION_COLUMNS[key] || "left";
+      const column = columnName === "full" ? null : result.querySelector(".result-col-" + columnName);
+
+      if (columnName === "full") {
+        result.appendChild(section);
+      } else if (column) {
+        if (prepend) {
+          column.insertBefore(section, column.firstChild);
+        } else {
+          column.appendChild(section);
+        }
+      } else if (prepend) {
         result.insertBefore(section, result.firstChild);
       } else {
         result.appendChild(section);
@@ -3606,6 +3645,20 @@
 
         const repo = await outcome.response.json();
         showRepoCard(repo);
+
+        // Wrap the results in two independent columns (layout only).
+        // On phones the CSS unwraps these and stacks all cards in one column.
+        const cardEl = result.querySelector(".repo-card");
+        const columns = document.createElement("div");
+        columns.className = "result-cols";
+        const leftCol = document.createElement("div");
+        leftCol.className = "result-col result-col-left";
+        const rightCol = document.createElement("div");
+        rightCol.className = "result-col result-col-right";
+        rightCol.appendChild(cardEl);
+        columns.appendChild(leftCol);
+        columns.appendChild(rightCol);
+        result.appendChild(columns);
 
         // Create every result area first so the order stays the same while
         // things load. The safety card and summary go first, then the repo card.
